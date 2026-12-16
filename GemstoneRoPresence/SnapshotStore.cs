@@ -14,7 +14,7 @@ public sealed record CharacterSnapshot(
     public string Details => $"IGN: {Name}";
 
     [JsonIgnore]
-    public string State => $"{Job} \u00B7 {BaseLevel}/{JobLevel}";
+    public string State => $"{Job} \u00B7 Lv. {BaseLevel}/{JobLevel}";
 
     [JsonIgnore]
     public bool IsDisplayable =>

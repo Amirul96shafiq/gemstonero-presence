@@ -34,7 +34,7 @@ public class SnapshotStoreTests
             Assert.Equal(275, reloaded.Current.BaseLevel);
             Assert.Equal(60, reloaded.Current.JobLevel);
             Assert.Equal("IGN: Paul Greyrat", reloaded.Current.Details);
-            Assert.Equal("Dragon Knight \u00B7 275/60", reloaded.Current.State);
+            Assert.Equal("Dragon Knight \u00B7 Lv. 275/60", reloaded.Current.State);
         }
         finally
         {
