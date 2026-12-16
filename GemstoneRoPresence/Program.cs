@@ -63,8 +63,10 @@ public static class Program
             return;
         }
 
+        var presenceName = GameVersion.PresenceName(GameVersion.ReadRunningGame());
+        log.Write($"presence {presenceName}");
         var store = new SnapshotStore(Path.Combine(dataDirectory, "last.json"));
-        using var discord = new DiscordPresence();
+        using var discord = new DiscordPresence(presenceName);
         var reader = new PanelReader();
         using var stop = new CancellationTokenSource();
         var debugPath = debug ? Path.Combine(dataDirectory, "last-crop.png") : null;

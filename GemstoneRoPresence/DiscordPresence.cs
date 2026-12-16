@@ -15,7 +15,13 @@ public sealed class DiscordPresence : IDisposable
     const int OpcodePing = 3;
     const int OpcodePong = 4;
 
+    readonly string _activityName;
     NamedPipeClientStream? _pipe;
+
+    public DiscordPresence(string activityName)
+    {
+        _activityName = string.IsNullOrWhiteSpace(activityName) ? GameVersion.Title : activityName.Trim();
+    }
 
     public bool TrySet(CharacterSnapshot snapshot)
     {
@@ -31,7 +37,7 @@ public sealed class DiscordPresence : IDisposable
                     activity = new
                     {
                         type = 0,
-                        name = "SyphonPC (Gemstone) 1.0.69",
+                        name = TrimField(_activityName),
                         details = TrimField(snapshot.Details),
                         state = TrimField(snapshot.State),
                         buttons = new[]

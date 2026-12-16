@@ -1,5 +1,6 @@
 using System.Diagnostics;
 using System.Runtime.InteropServices;
+using System.Text;
 
 namespace GemstoneRoPresence;
 
@@ -66,6 +67,31 @@ public static class GameWindow
         }
 
         return GameWindowLookup.Minimized();
+    }
+
+    public static string? TryGetExecutablePath()
+    {
+        var processes = Process.GetProcessesByName("SyphonPC");
+        try
+        {
+            foreach (var process in processes)
+            {
+                var path = QueryImagePath((uint)process.Id);
+                if (!string.IsNullOrWhiteSpace(path))
+                {
+                    return path;
+                }
+            }
+        }
+        finally
+        {
+            foreach (var process in processes)
+            {
+                process.Dispose();
+            }
+        }
+
+        return null;
     }
 
     static void CollectWindow(IntPtr hwnd, HashSet<uint> processIds, List<WindowCandidate> matches)
@@ -150,4 +176,37 @@ public static class GameWindow
 
     [DllImport("user32.dll")]
     static extern bool GetClientRect(IntPtr hwnd, out RECT rect);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern IntPtr OpenProcess(uint access, bool inherit, uint processId);
+
+    [DllImport("kernel32.dll", SetLastError = true)]
+    static extern bool CloseHandle(IntPtr handle);
+
+    [DllImport("kernel32.dll", SetLastError = true, CharSet = CharSet.Unicode)]
+    static extern bool QueryFullProcessImageName(
+        IntPtr process,
+        int flags,
+        StringBuilder name,
+        ref int size);
+
+    static string? QueryImagePath(uint processId)
+    {
+        var handle = OpenProcess(0x1000, false, processId);
+        if (handle == IntPtr.Zero)
+        {
+            return null;
+        }
+
+        try
+        {
+            var name = new StringBuilder(32768);
+            var size = name.Capacity;
+            return QueryFullProcessImageName(handle, 0, name, ref size) ? name.ToString() : null;
+        }
+        finally
+        {
+            CloseHandle(handle);
+        }
+    }
 }

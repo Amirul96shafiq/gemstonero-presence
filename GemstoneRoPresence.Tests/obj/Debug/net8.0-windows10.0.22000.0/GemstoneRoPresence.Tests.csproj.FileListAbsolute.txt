@@ -104,3 +104,4 @@ g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\ne
 g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\net8.0-windows10.0.22000.0\GemstoneRoPresence.Tests.pdb
 g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\net8.0-windows10.0.22000.0\GemstoneRoPresence.Tests.genruntimeconfig.cache
 g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\net8.0-windows10.0.22000.0\ref\GemstoneRoPresence.Tests.dll
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\net8.0-windows10.0.22000.0\GemstoneRoPresence.Tests.sourcelink.json
