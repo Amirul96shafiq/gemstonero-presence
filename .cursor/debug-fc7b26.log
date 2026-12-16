@@ -1,0 +1,6 @@
+{"sessionId":"fc7b26","runId":"post-fix","hypothesisId":"E","location":"DiscordPresence.cs:EnsureConnected","message":"handshake response","data":{"evt":"READY","echoedName":null},"timestamp":1797442262033}
+{"sessionId":"fc7b26","runId":"post-fix","hypothesisId":"A","location":"DiscordPresence.cs:TrySet","message":"outbound activity","data":{"keys":["type","name","details","state"],"hasName":true,"name":"SyphonPC (Gemstone) 1.0.69"},"timestamp":1797442262045}
+{"sessionId":"fc7b26","runId":"post-fix","hypothesisId":"B","location":"DiscordPresence.cs:TrySet","message":"set activity response","data":{"evt":"","echoedName":"SyphonPC (Gemstone) 1.0.69"},"timestamp":1797442262053}
+{"sessionId":"fc7b26","runId":"post-fix","hypothesisId":"E","location":"DiscordPresence.cs:EnsureConnected","message":"handshake response","data":{"evt":"READY","echoedName":null},"timestamp":1797442306382}
+{"sessionId":"fc7b26","runId":"post-fix","hypothesisId":"A","location":"DiscordPresence.cs:TrySet","message":"outbound activity","data":{"keys":["type","name","details","state"],"hasName":true,"name":"SyphonPC (Gemstone) 1.0.69"},"timestamp":1797442306393}
+{"sessionId":"fc7b26","runId":"post-fix","hypothesisId":"B","location":"DiscordPresence.cs:TrySet","message":"set activity response","data":{"evt":"","echoedName":"SyphonPC (Gemstone) 1.0.69"},"timestamp":1797442306400}
