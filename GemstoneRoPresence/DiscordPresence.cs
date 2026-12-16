@@ -34,6 +34,10 @@ public sealed class DiscordPresence : IDisposable
                         name = "SyphonPC (Gemstone) 1.0.69",
                         details = TrimField(snapshot.Details),
                         state = TrimField(snapshot.State),
+                        buttons = new[]
+                        {
+                            new { label = "Play Gemstone", url = "https://gemstonero.com/i/GREY7288" },
+                        },
                     },
                 },
                 nonce = Guid.NewGuid().ToString("N"),
