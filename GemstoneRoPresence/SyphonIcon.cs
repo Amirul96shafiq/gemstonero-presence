@@ -4,11 +4,11 @@ using System.Runtime.InteropServices;
 
 namespace GemstoneRoPresence;
 
-static class SyphonIcon
+public static class SyphonIcon
 {
     public static Icon Create()
     {
-        using var bitmap = Draw();
+        using var bitmap = CreateBitmap(32);
         var handle = bitmap.GetHicon();
         try
         {
@@ -21,13 +21,17 @@ static class SyphonIcon
         }
     }
 
-    static Bitmap Draw()
+    public static Bitmap CreateBitmap(int size)
     {
-        var bitmap = new Bitmap(32, 32, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
+        var dimension = Math.Max(16, size);
+        var bitmap = new Bitmap(dimension, dimension, System.Drawing.Imaging.PixelFormat.Format32bppArgb);
         using var graphics = Graphics.FromImage(bitmap);
         graphics.SmoothingMode = SmoothingMode.AntiAlias;
         graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
         graphics.Clear(Color.Transparent);
+
+        var scale = dimension / 32f;
+        graphics.ScaleTransform(scale, scale);
 
         using var ear = new SolidBrush(Color.FromArgb(255, 255, 150, 186));
         graphics.FillEllipse(ear, 4, 1, 9, 12);

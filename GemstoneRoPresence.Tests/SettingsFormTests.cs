@@ -1,0 +1,139 @@
+using System.Drawing;
+using System.Windows.Forms;
+using Xunit;
+
+namespace GemstoneRoPresence.Tests;
+
+public class SettingsFormTests
+{
+    [Fact]
+    public void InitialToggleStatesMatchCurrentSettings()
+    {
+        RunOnSta(() =>
+        {
+            var initial = new PresenceSettings
+            {
+                HideCharacterName = true,
+                LevelUpMoment = false,
+                ShowJoinDiscordButton = false,
+                JoinDiscordUrl = "https://discord.gg/example",
+            };
+
+            using var form = new SettingsForm(initial, () => initial);
+
+            Assert.True(form.HideCharacterName);
+            Assert.False(form.LevelUpMoment);
+            Assert.False(form.ShowJoinDiscordButton);
+            Assert.Null(form.Saved);
+        });
+    }
+
+    [Fact]
+    public void SavingUpdatesTogglesAndPreservesLatestJoinDiscordUrl()
+    {
+        RunOnSta(() =>
+        {
+            var initial = new PresenceSettings
+            {
+                HideCharacterName = false,
+                LevelUpMoment = true,
+                ShowJoinDiscordButton = true,
+                JoinDiscordUrl = "https://discord.gg/initial",
+            };
+            var latest = new PresenceSettings
+            {
+                HideCharacterName = false,
+                LevelUpMoment = true,
+                ShowJoinDiscordButton = true,
+                JoinDiscordUrl = "https://discord.gg/updated-on-disk",
+            };
+
+            using var form = new SettingsForm(initial, () => latest);
+            form.HideCharacterName = true;
+            form.LevelUpMoment = false;
+            form.ShowJoinDiscordButton = false;
+
+            form.SaveChanges();
+
+            Assert.Equal(DialogResult.OK, form.DialogResult);
+            Assert.NotNull(form.Saved);
+            Assert.True(form.Saved!.HideCharacterName);
+            Assert.False(form.Saved.LevelUpMoment);
+            Assert.False(form.Saved.ShowJoinDiscordButton);
+            Assert.Equal("https://discord.gg/updated-on-disk", form.Saved.JoinDiscordUrl);
+        });
+    }
+
+    [Fact]
+    public void ChildControlsFitInsideClientBoundsWithoutClippingOrOverlap()
+    {
+        RunOnSta(() =>
+        {
+            var defaults = PresenceSettings.CreateDefault();
+            using var form = new SettingsForm(defaults, () => defaults);
+            form.CreateControl();
+
+            var client = form.ClientRectangle;
+            Assert.True(client.Width > 0 && client.Height > 0);
+            Assert.Equal(6, form.Controls.Count);
+
+            var controls = form.Controls.Cast<Control>().ToArray();
+            foreach (var control in controls)
+            {
+                Assert.True(control.Width > 0 && control.Height > 0, $"Control {control.GetType().Name} has empty size.");
+                Assert.True(
+                    client.Contains(control.Bounds),
+                    $"Control {control.GetType().Name} bounds {control.Bounds} exceed form client bounds {client}.");
+            }
+
+            for (var i = 0; i < controls.Length; i++)
+            {
+                for (var j = i + 1; j < controls.Length; j++)
+                {
+                    Assert.False(
+                        controls[i].Bounds.IntersectsWith(controls[j].Bounds),
+                        $"Controls {controls[i].GetType().Name} and {controls[j].GetType().Name} overlap.");
+                }
+            }
+
+            using var bitmap = new Bitmap(form.Width, form.Height);
+            form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
+        });
+    }
+
+    [Fact]
+    public void SyphonIconCreateBitmapSupportsRequestedSizeAndMinimumClamp()
+    {
+        using var small = SyphonIcon.CreateBitmap(8);
+        using var scaled = SyphonIcon.CreateBitmap(48);
+
+        Assert.Equal(16, small.Width);
+        Assert.Equal(16, small.Height);
+        Assert.Equal(48, scaled.Width);
+        Assert.Equal(48, scaled.Height);
+    }
+
+    static void RunOnSta(Action action)
+    {
+        Exception? failure = null;
+        var thread = new Thread(() =>
+        {
+            try
+            {
+                action();
+            }
+            catch (Exception ex)
+            {
+                failure = ex;
+            }
+        });
+        thread.SetApartmentState(ApartmentState.STA);
+        thread.Start();
+        thread.Join();
+
+        if (failure is not null)
+        {
+            System.Runtime.ExceptionServices.ExceptionDispatchInfo.Capture(failure).Throw();
+        }
+    }
+}
