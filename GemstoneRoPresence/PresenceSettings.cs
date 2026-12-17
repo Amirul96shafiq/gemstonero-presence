@@ -1,0 +1,316 @@
+using System.Text.Json;
+
+namespace GemstoneRoPresence;
+
+public sealed class PresenceSettings
+{
+    public const string DefaultJoinUrl = "https://discord.gg/C8HzjVCVp";
+
+    public bool HideCharacterName { get; set; }
+
+    public bool LevelUpMoment { get; set; } = true;
+
+    public string JoinDiscordUrl { get; set; } = DefaultJoinUrl;
+
+    public bool ShowJoinDiscordButton { get; set; } = true;
+
+    public static PresenceSettings CreateDefault() => new()
+    {
+        HideCharacterName = false,
+        LevelUpMoment = true,
+        JoinDiscordUrl = DefaultJoinUrl,
+        ShowJoinDiscordButton = true,
+    };
+
+    public void Normalize()
+    {
+        JoinDiscordUrl ??= DefaultJoinUrl;
+    }
+
+    public static bool TryParse(string json, out PresenceSettings settings, out string? problem)
+    {
+        try
+        {
+            var loaded = JsonSerializer.Deserialize<PresenceSettings>(json, SettingsStore.JsonOptions);
+            if (loaded is null)
+            {
+                settings = CreateDefault();
+                problem = "settings file was empty";
+                return false;
+            }
+
+            loaded.Normalize();
+            settings = loaded;
+            problem = null;
+            return true;
+        }
+        catch (JsonException ex)
+        {
+            settings = CreateDefault();
+            problem = ex.Message;
+            return false;
+        }
+    }
+}
+
+public sealed class SettingsStore : IDisposable
+{
+    internal static readonly JsonSerializerOptions JsonOptions = new()
+    {
+        PropertyNamingPolicy = JsonNamingPolicy.CamelCase,
+        WriteIndented = true,
+    };
+
+    readonly object _gate = new();
+    readonly string _path;
+    PresenceSettings _current = PresenceSettings.CreateDefault();
+    FileSystemWatcher? _watcher;
+    System.Threading.Timer? _debounce;
+    int _version;
+    int _disposed;
+    string? _pendingProblem;
+
+    public SettingsStore(string path)
+    {
+        _path = path;
+    }
+
+    public string Path => _path;
+
+    public PresenceSettings Current
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _current;
+            }
+        }
+    }
+
+    public int Version
+    {
+        get
+        {
+            lock (_gate)
+            {
+                return _version;
+            }
+        }
+    }
+
+    public string? LoadInitial()
+    {
+        try
+        {
+            if (!File.Exists(_path))
+            {
+                var defaults = PresenceSettings.CreateDefault();
+                Save(defaults);
+                lock (_gate)
+                {
+                    _current = defaults;
+                }
+
+                return null;
+            }
+
+            if (!TryRead(out var settings, out var problem))
+            {
+                lock (_gate)
+                {
+                    _current = PresenceSettings.CreateDefault();
+                }
+
+                return problem;
+            }
+
+            lock (_gate)
+            {
+                _current = settings;
+            }
+
+            return null;
+        }
+        catch (IOException ex)
+        {
+            lock (_gate)
+            {
+                _current = PresenceSettings.CreateDefault();
+            }
+
+            return ex.Message;
+        }
+    }
+
+    public void Save(PresenceSettings settings)
+    {
+        settings.Normalize();
+        var directory = System.IO.Path.GetDirectoryName(_path);
+        if (!string.IsNullOrEmpty(directory))
+        {
+            Directory.CreateDirectory(directory);
+        }
+
+        var json = JsonSerializer.Serialize(settings, JsonOptions);
+        var temporary = _path + ".tmp";
+        File.WriteAllText(temporary, json);
+        File.Move(temporary, _path, overwrite: true);
+    }
+
+    public void Watch()
+    {
+        var directory = System.IO.Path.GetDirectoryName(_path);
+        var name = System.IO.Path.GetFileName(_path);
+        if (string.IsNullOrEmpty(directory) || string.IsNullOrEmpty(name))
+        {
+            return;
+        }
+
+        Directory.CreateDirectory(directory);
+        _watcher = new FileSystemWatcher(directory, name)
+        {
+            NotifyFilter = NotifyFilters.FileName
+                | NotifyFilters.LastWrite
+                | NotifyFilters.Size
+                | NotifyFilters.CreationTime,
+            EnableRaisingEvents = true,
+        };
+        FileSystemEventHandler changed = (_, _) => ScheduleReload();
+        RenamedEventHandler renamed = (_, _) => ScheduleReload();
+        _watcher.Changed += changed;
+        _watcher.Created += changed;
+        _watcher.Renamed += renamed;
+    }
+
+    public SettingsView View()
+    {
+        lock (_gate)
+        {
+            var problem = _pendingProblem;
+            _pendingProblem = null;
+            return new SettingsView(_current, _version, problem);
+        }
+    }
+
+    public void Dispose()
+    {
+        if (Interlocked.Exchange(ref _disposed, 1) == 1)
+        {
+            return;
+        }
+
+        _watcher?.Dispose();
+        lock (_gate)
+        {
+            _debounce?.Dispose();
+            _debounce = null;
+        }
+    }
+
+    void ScheduleReload()
+    {
+        if (Volatile.Read(ref _disposed) == 1)
+        {
+            return;
+        }
+
+        lock (_gate)
+        {
+            if (_disposed == 1)
+            {
+                return;
+            }
+
+            _debounce?.Dispose();
+            _debounce = new System.Threading.Timer(_ => ReloadFromDisk(), null, 300, Timeout.Infinite);
+        }
+    }
+
+    public string? Reload()
+    {
+        if (!File.Exists(_path))
+        {
+            var defaults = PresenceSettings.CreateDefault();
+            Save(defaults);
+            Replace(defaults);
+            return null;
+        }
+
+        if (!TryRead(out var settings, out var problem))
+        {
+            NoteProblem(problem ?? "settings file could not be read");
+            return problem;
+        }
+
+        Replace(settings);
+        return null;
+    }
+
+    void ReloadFromDisk()
+    {
+        if (Volatile.Read(ref _disposed) == 1)
+        {
+            return;
+        }
+
+        for (var attempt = 0; attempt < 3; attempt++)
+        {
+            if (attempt > 0)
+            {
+                Thread.Sleep(50);
+            }
+
+            try
+            {
+                Reload();
+                return;
+            }
+            catch (IOException ex)
+            {
+                if (attempt < 2)
+                {
+                    continue;
+                }
+
+                NoteProblem(ex.Message);
+                return;
+            }
+        }
+    }
+
+    bool TryRead(out PresenceSettings settings, out string? problem)
+    {
+        try
+        {
+            var json = File.ReadAllText(_path);
+            return PresenceSettings.TryParse(json, out settings, out problem);
+        }
+        catch (IOException ex)
+        {
+            settings = PresenceSettings.CreateDefault();
+            problem = ex.Message;
+            return false;
+        }
+    }
+
+    void Replace(PresenceSettings settings)
+    {
+        lock (_gate)
+        {
+            _current = settings;
+            _version++;
+        }
+    }
+
+    void NoteProblem(string problem)
+    {
+        lock (_gate)
+        {
+            _pendingProblem = problem;
+        }
+    }
+
+}
+
+public readonly record struct SettingsView(PresenceSettings Settings, int Version, string? Problem);

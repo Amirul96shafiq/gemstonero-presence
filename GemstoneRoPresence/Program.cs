@@ -1,6 +1,7 @@
 using System.Diagnostics;
 using System.Drawing.Imaging;
 using System.Text;
+using Microsoft.Win32;
 
 namespace GemstoneRoPresence;
 
@@ -10,16 +11,29 @@ public static class Program
     const int WatchSeconds = 3;
     const string HelperMutexName = @"Local\GemstoneRoPresence";
     const string WatchMutexName = @"Local\GemstoneRoPresence.Watch";
+    const string StartupValueName = "GemstoneRoPresence";
 
+    [STAThread]
     public static int Main(string[] args)
     {
         Console.OutputEncoding = Encoding.UTF8;
         SynchronizationContext.SetSynchronizationContext(null);
 
-        if (args.Any(arg => string.Equals(arg, "--watch", StringComparison.OrdinalIgnoreCase)))
+        var watch = args.Any(arg => string.Equals(arg, "--watch", StringComparison.OrdinalIgnoreCase));
+        if (watch)
+        {
+            ConsoleWindow.Detach();
+        }
+
+        RegisterStartup();
+        if (watch)
         {
             return Watch();
         }
+
+        ConsoleWindow.HideIfOwned();
+        Application.EnableVisualStyles();
+        Application.SetCompatibleTextRenderingDefault(false);
 
         using var mutex = new Mutex(false, HelperMutexName);
         var ownsMutex = false;
@@ -34,7 +48,11 @@ public static class Program
 
         if (!ownsMutex)
         {
-            Console.WriteLine("Gemstone Discord Presence is already running.");
+            MessageBox.Show(
+                "Gemstone Discord Presence is already running.",
+                GameVersion.Title,
+                MessageBoxButtons.OK,
+                MessageBoxIcon.Information);
             return 1;
         }
 
@@ -63,35 +81,119 @@ public static class Program
             return;
         }
 
+        var sessionStarted = DateTimeOffset.UtcNow;
+        using var settings = new SettingsStore(Path.Combine(dataDirectory, "settings.json"));
+        var settingsProblem = settings.LoadInitial();
+        if (settingsProblem is not null)
+        {
+            log.Write($"settings unreadable | defaults | {settingsProblem}");
+        }
+
         var presenceName = GameVersion.PresenceName(GameVersion.ReadRunningGame());
         log.Write($"presence {presenceName}");
         var store = new SnapshotStore(Path.Combine(dataDirectory, "last.json"));
         using var discord = new DiscordPresence(presenceName);
         var reader = new PanelReader();
+        var levelUp = new LevelUpTracker();
         using var stop = new CancellationTokenSource();
         var debugPath = debug ? Path.Combine(dataDirectory, "last-crop.png") : null;
         var pendingSend = store.Current is not null;
         var discordDown = false;
+        string? lastActivity = null;
 
         Console.CancelKeyPress += (_, eventArgs) =>
         {
             eventArgs.Cancel = true;
-            stop.Cancel();
         };
 
+        using var tray = new TrayHost(settings, presenceName, () => stop.Cancel());
+        log.Attach(tray.AppendLog);
+        if (store.Current is not null)
+        {
+            tray.SetCharacter(store.Current.Name);
+        }
+
         log.Write("Close CustomRP while this helper is running. Both would overwrite the same presence.");
-        if (pendingSend && store.Current is not null && TrySend(discord, store.Current, log, ref discordDown))
+        if (pendingSend && store.Current is not null && TrySend(
+                discord,
+                store.Current,
+                settings.Current,
+                sessionStarted,
+                presenceName,
+                levelUpMessage: null,
+                log,
+                ref discordDown,
+                ref lastActivity))
         {
             pendingSend = false;
         }
 
+        settings.Watch();
+        var worker = new Thread(() =>
+        {
+            try
+            {
+                Loop(
+                    reader,
+                    store,
+                    log,
+                    debugPath,
+                    discord,
+                    settings,
+                    levelUp,
+                    sessionStarted,
+                    presenceName,
+                    tray,
+                    stop,
+                    ref pendingSend,
+                    ref discordDown,
+                    ref lastActivity);
+            }
+            catch (Exception ex)
+            {
+                log.Write($"read fail capture_failed | kept | {ex.Message}");
+            }
+            finally
+            {
+                tray.BeginExit();
+            }
+        })
+        {
+            IsBackground = true,
+            Name = "Presence",
+        };
+        worker.Start();
+        Application.Run(tray);
+        stop.Cancel();
+        worker.Join(TimeSpan.FromSeconds(15));
+    }
+
+    static void Loop(
+        PanelReader reader,
+        SnapshotStore store,
+        ReadLog log,
+        string? debugPath,
+        DiscordPresence discord,
+        SettingsStore settings,
+        LevelUpTracker levelUp,
+        DateTimeOffset sessionStarted,
+        string presenceName,
+        TrayHost tray,
+        CancellationTokenSource stop,
+        ref bool pendingSend,
+        ref bool discordDown,
+        ref string? lastActivity)
+    {
         using var wait = new ManualResetEventSlim(false);
+        var seenSettingsVersion = settings.Version;
         while (!stop.IsCancellationRequested)
         {
+            CharacterSnapshot? read = null;
+            var snapshotChanged = false;
             var gameOpen = true;
             try
             {
-                gameOpen = Tick(reader, store, log, debugPath, ref pendingSend);
+                (gameOpen, snapshotChanged, read) = Tick(reader, store, log, debugPath);
             }
             catch (Exception ex)
             {
@@ -103,9 +205,43 @@ public static class Program
                 break;
             }
 
-            if (pendingSend && store.Current is not null && TrySend(discord, store.Current, log, ref discordDown))
+            var now = DateTimeOffset.UtcNow;
+            var view = settings.View();
+            if (read is { IsDisplayable: true })
             {
-                pendingSend = false;
+                tray.SetCharacter(read.Name);
+                if (levelUp.Observe(read, now, view.Settings.LevelUpMoment))
+                {
+                    snapshotChanged = true;
+                }
+            }
+
+            var levelExpired = levelUp.Expire(now);
+            var settingsChanged = view.Version != seenSettingsVersion;
+            if (settingsChanged)
+            {
+                seenSettingsVersion = view.Version;
+            }
+
+            if (view.Problem is not null)
+            {
+                log.Write($"settings unreadable | kept | {view.Problem}");
+            }
+
+            var levelUpMessage = view.Settings.LevelUpMoment ? levelUp.Message : null;
+            var shouldSend = pendingSend || snapshotChanged || levelExpired || settingsChanged;
+            if (shouldSend && store.Current is not null)
+            {
+                pendingSend = !TrySend(
+                    discord,
+                    store.Current,
+                    view.Settings,
+                    sessionStarted,
+                    presenceName,
+                    levelUpMessage,
+                    log,
+                    ref discordDown,
+                    ref lastActivity);
             }
 
             try
@@ -119,37 +255,36 @@ public static class Program
         }
     }
 
-    static bool Tick(
+    static (bool GameOpen, bool SnapshotChanged, CharacterSnapshot? Snapshot) Tick(
         PanelReader reader,
         SnapshotStore store,
         ReadLog log,
-        string? debugPath,
-        ref bool pendingSend)
+        string? debugPath)
     {
         var window = GameWindow.Find();
         if (window.Status == GameWindowStatus.NotRunning)
         {
             log.Write("read fail game_not_running | exit");
-            return false;
+            return (false, false, null);
         }
 
         if (window.Status == GameWindowStatus.Minimized)
         {
             log.Write("read fail minimized | kept");
-            return true;
+            return (true, false, null);
         }
 
         if (!reader.IsAvailable)
         {
             log.Write("read fail capture_failed | kept | Windows OCR is unavailable");
-            return true;
+            return (true, false, null);
         }
 
         using var crop = WindowCapture.CaptureBasicInfo(window.Handle);
         if (crop is null)
         {
             log.Write("read fail capture_failed | kept");
-            return true;
+            return (true, false, null);
         }
 
         if (debugPath is not null)
@@ -168,7 +303,7 @@ public static class Program
         if (page is null)
         {
             log.Write("read fail capture_failed | kept | Windows OCR is unavailable");
-            return true;
+            return (true, false, null);
         }
 
         var parsed = BasicInfoParser.Parse(page.Words, page.Width);
@@ -178,7 +313,7 @@ public static class Program
                 ? "panel_not_found"
                 : "incomplete";
             log.Write(WithRaw($"read fail {reason} | kept", page.RawText));
-            return true;
+            return (true, false, null);
         }
 
         var character = parsed.Character;
@@ -189,14 +324,9 @@ public static class Program
             character.JobLevel,
             DateTimeOffset.Now);
         var replaced = store.TryApply(snapshot);
-        if (replaced)
-        {
-            pendingSend = true;
-        }
-
         var action = replaced ? "replaced" : "kept";
         log.Write($"read ok {character.Name} | {character.Job} | {character.BaseLevel}/{character.JobLevel} | {action}");
-        return true;
+        return (true, replaced, snapshot);
     }
 
     static int Watch()
@@ -271,6 +401,34 @@ public static class Program
         return false;
     }
 
+    static void RegisterStartup()
+    {
+        var exe = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(exe))
+        {
+            return;
+        }
+
+        var directory = Path.Combine(
+            Environment.GetFolderPath(Environment.SpecialFolder.LocalApplicationData),
+            "GemstoneRoPresence");
+        Directory.CreateDirectory(directory);
+        var scriptPath = Path.Combine(directory, "start-watch.vbs");
+        File.WriteAllText(
+            scriptPath,
+            "CreateObject(\"Wscript.Shell\").Run \"\"\"" + exe + "\"\" --watch\", 0, False" + Environment.NewLine);
+        var command = "wscript.exe //B //Nologo \"" + scriptPath + "\"";
+        try
+        {
+            using var key = Registry.CurrentUser.CreateSubKey(@"Software\Microsoft\Windows\CurrentVersion\Run", writable: true);
+            key?.SetValue(StartupValueName, command);
+        }
+        catch (Exception)
+        {
+            // A failed startup entry must not stop the watcher.
+        }
+    }
+
     static bool SyphonIsRunning()
     {
         var processes = Process.GetProcessesByName("SyphonPC");
@@ -312,30 +470,52 @@ public static class Program
             FileName = exe,
             WorkingDirectory = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory,
             UseShellExecute = true,
-            WindowStyle = ProcessWindowStyle.Minimized,
+            WindowStyle = ProcessWindowStyle.Hidden,
         });
     }
 
-    static bool TrySend(DiscordPresence discord, CharacterSnapshot snapshot, ReadLog log, ref bool discordDown)
+    static bool TrySend(
+        DiscordPresence discord,
+        CharacterSnapshot snapshot,
+        PresenceSettings settings,
+        DateTimeOffset sessionStarted,
+        string presenceName,
+        string? levelUpMessage,
+        ReadLog log,
+        ref bool discordDown,
+        ref string? lastActivity)
     {
-        if (discord.TrySet(snapshot))
+        var activity = ActivityComposer.Compose(
+            presenceName,
+            snapshot,
+            settings,
+            sessionStarted,
+            levelUpMessage);
+        var body = DiscordPresence.BuildActivityJson(activity);
+        if (string.Equals(body, lastActivity, StringComparison.Ordinal))
         {
-            if (discordDown)
-            {
-                log.Write("discord connected");
-            }
-
-            discordDown = false;
             return true;
         }
 
-        if (!discordDown)
+        if (!discord.TrySet(activity))
         {
-            log.Write("discord unavailable");
-            discordDown = true;
+            if (!discordDown)
+            {
+                log.Write("discord unavailable");
+                discordDown = true;
+            }
+
+            return false;
         }
 
-        return false;
+        if (discordDown)
+        {
+            log.Write("discord connected");
+        }
+
+        discordDown = false;
+        lastActivity = body;
+        return true;
     }
 
     static string WithRaw(string line, string rawText)
@@ -358,10 +538,50 @@ public static class Program
             _path = path;
         }
 
+        readonly object _gate = new();
+        readonly List<string> _history = new();
+        Action<string>? _mirror;
+
+        public void Attach(Action<string> mirror)
+        {
+            string[] prior;
+            lock (_gate)
+            {
+                _mirror = mirror;
+                prior = _history.ToArray();
+            }
+
+            foreach (var line in prior)
+            {
+                mirror(line);
+            }
+        }
+
         public void Write(string line)
         {
             var text = $"{DateTimeOffset.Now:yyyy-MM-dd HH:mm:ss} {line}";
             Console.WriteLine(text);
+            Action<string>? mirror;
+            lock (_gate)
+            {
+                _history.Add(text);
+                if (_history.Count > 500)
+                {
+                    _history.RemoveAt(0);
+                }
+
+                mirror = _mirror;
+            }
+
+            try
+            {
+                mirror?.Invoke(text);
+            }
+            catch (Exception)
+            {
+                // The log window is optional.
+            }
+
             try
             {
                 File.AppendAllText(_path, text + Environment.NewLine, Encoding.UTF8);

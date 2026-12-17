@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.IO.Pipes;
 using System.Text;
 using System.Text.Json;
+using System.Text.Json.Nodes;
 
 namespace GemstoneRoPresence;
 
@@ -23,31 +24,15 @@ public sealed class DiscordPresence : IDisposable
         _activityName = string.IsNullOrWhiteSpace(activityName) ? GameVersion.Title : activityName.Trim();
     }
 
-    public bool TrySet(CharacterSnapshot snapshot)
+    public bool TrySet(ActivityPresentation activity)
     {
         try
         {
             EnsureConnected();
-            var payload = JsonSerializer.Serialize(new
-            {
-                cmd = "SET_ACTIVITY",
-                args = new
-                {
-                    pid = Environment.ProcessId,
-                    activity = new
-                    {
-                        type = 0,
-                        name = TrimField(_activityName),
-                        details = TrimField(snapshot.Details),
-                        state = TrimField(snapshot.State),
-                        buttons = new[]
-                        {
-                            new { label = "Play Gemstone", url = "https://gemstonero.com/i/GREY7288" },
-                        },
-                    },
-                },
-                nonce = Guid.NewGuid().ToString("N"),
-            });
+            var named = string.IsNullOrWhiteSpace(activity.Name)
+                ? activity with { Name = _activityName }
+                : activity;
+            var payload = BuildSetActivityJson(named, Environment.ProcessId, Guid.NewGuid().ToString("N"));
             WriteFrame(_pipe!, OpcodeFrame, payload);
             var response = ReadCommandFrame(_pipe!);
             if (IsError(response))
@@ -123,6 +108,62 @@ public sealed class DiscordPresence : IDisposable
         }
 
         _pipe = null;
+    }
+
+    public static string BuildSetActivityJson(ActivityPresentation activity, int processId, string nonce)
+    {
+        return new JsonObject
+        {
+            ["cmd"] = "SET_ACTIVITY",
+            ["args"] = new JsonObject
+            {
+                ["pid"] = processId,
+                ["activity"] = BuildActivity(activity),
+            },
+            ["nonce"] = nonce,
+        }.ToJsonString();
+    }
+
+    public static string BuildActivityJson(ActivityPresentation activity) =>
+        BuildActivity(activity).ToJsonString();
+
+    static JsonObject BuildActivity(ActivityPresentation activity)
+    {
+        var node = new JsonObject
+        {
+            ["type"] = 0,
+            ["name"] = TrimField(activity.Name),
+            ["details"] = TrimField(activity.Details),
+            ["state"] = TrimField(activity.State),
+        };
+        if (activity.StartedAtUnix is long started)
+        {
+            node["timestamps"] = new JsonObject
+            {
+                ["start"] = started,
+            };
+        }
+
+        if (!string.IsNullOrWhiteSpace(activity.LargeImage))
+        {
+            node["assets"] = new JsonObject
+            {
+                ["large_image"] = activity.LargeImage,
+            };
+        }
+
+        var buttons = new JsonArray();
+        foreach (var button in activity.Buttons)
+        {
+            buttons.Add(new JsonObject
+            {
+                ["label"] = button.Label,
+                ["url"] = button.Url,
+            });
+        }
+
+        node["buttons"] = buttons;
+        return node;
     }
 
     static string TrimField(string value) => value.Length <= 128 ? value : value[..128];

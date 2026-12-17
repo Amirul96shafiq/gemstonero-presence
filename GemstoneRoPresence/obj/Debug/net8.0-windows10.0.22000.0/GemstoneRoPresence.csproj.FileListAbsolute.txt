@@ -16,3 +16,7 @@ g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence\obj\Debug\net8.0-w
 g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence\obj\Debug\net8.0-windows10.0.22000.0\GemstoneRoPresence.genruntimeconfig.cache
 g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence\obj\Debug\net8.0-windows10.0.22000.0\ref\GemstoneRoPresence.dll
 g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence\obj\Debug\net8.0-windows10.0.22000.0\GemstoneRoPresence.sourcelink.json
+g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.deps.json
+g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.runtimeconfig.json
+g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.dll
+g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.pdb
