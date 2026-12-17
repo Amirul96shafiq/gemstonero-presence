@@ -117,3 +117,16 @@ g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.Tests.deps.
 g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.Tests.runtimeconfig.json
 g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.Tests.dll
 g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.Tests.pdb
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\.msCoverageSourceRootsMapping_GemstoneRoPresence.Tests
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.deps.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.runtimeconfig.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.exe
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\testhost.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\testhost.exe
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\xunit.runner.visualstudio.testadapter.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\xunit.runner.reporters.netcoreapp10.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\xunit.runner.utility.netcoreapp10.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.Tests.deps.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.Tests.runtimeconfig.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.Tests.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.Tests.pdb

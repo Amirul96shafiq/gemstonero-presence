@@ -12,4 +12,7 @@
     <RootNamespace>GemstoneRoPresence</RootNamespace>
     <AssemblyName>GemstoneRoPresence</AssemblyName>
   </PropertyGroup>
+  <ItemGroup>
+    <EmbeddedResource Include="Assets\syphon-badge.ico" LogicalName="GemstoneRoPresence.Assets.syphon-badge.ico" />
+  </ItemGroup>
 </Project>

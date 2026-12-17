@@ -1,20 +1,20 @@
 {
   "format": 1,
   "restore": {
-    "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj": {}
+    "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj": {}
   },
   "projects": {
-    "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj": {
+    "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj",
+        "projectUniqueName": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj",
         "projectName": "GemstoneRoPresence.Tests",
-        "projectPath": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj",
+        "projectPath": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj",
         "packagesPath": "C:\\Users\\PC CUSTOM\\.nuget\\packages\\",
-        "outputPath": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\obj\\",
+        "outputPath": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "g:\\projects\\gemstonero-screen-info-capture\\NuGet.Config",
+          "G:\\projects\\gemstonero-screen-info-capture\\NuGet.Config",
           "C:\\Users\\PC CUSTOM\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [
@@ -29,8 +29,8 @@
           "net8.0-windows10.0.22000": {
             "targetAlias": "net8.0-windows10.0.22000.0",
             "projectReferences": {
-              "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj": {
-                "projectPath": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj"
+              "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj": {
+                "projectPath": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj"
               }
             }
           }
@@ -95,17 +95,17 @@
         }
       }
     },
-    "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj": {
+    "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj": {
       "version": "1.0.0",
       "restore": {
-        "projectUniqueName": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj",
+        "projectUniqueName": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj",
         "projectName": "GemstoneRoPresence",
-        "projectPath": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj",
+        "projectPath": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj",
         "packagesPath": "C:\\Users\\PC CUSTOM\\.nuget\\packages\\",
-        "outputPath": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\obj\\",
+        "outputPath": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\obj\\",
         "projectStyle": "PackageReference",
         "configFilePaths": [
-          "g:\\projects\\gemstonero-screen-info-capture\\NuGet.Config",
+          "G:\\projects\\gemstonero-screen-info-capture\\NuGet.Config",
           "C:\\Users\\PC CUSTOM\\AppData\\Roaming\\NuGet\\NuGet.Config"
         ],
         "originalTargetFrameworks": [

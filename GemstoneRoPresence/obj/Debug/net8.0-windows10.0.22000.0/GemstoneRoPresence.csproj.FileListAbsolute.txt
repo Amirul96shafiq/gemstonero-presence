@@ -20,3 +20,8 @@ g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.deps.json
 g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.runtimeconfig.json
 g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.dll
 g:\projects\gemstonero-screen-info-capture\.build\GemstoneRoPresence.pdb
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.exe
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.deps.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.runtimeconfig.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.pdb
