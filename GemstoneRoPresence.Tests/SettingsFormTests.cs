@@ -145,6 +145,65 @@ public class SettingsFormTests
     }
 
     [Fact]
+    public void EnabledSectionCardsShareTheSameRestBorder()
+    {
+        RunOnSta(() =>
+        {
+            var settings = new PresenceSettings
+            {
+                HideCharacterName = false,
+                LevelUpMoment = true,
+                FlavorText = true,
+                FlavorIntervalMinutes = 1,
+                ShowJoinDiscordButton = true,
+                PlayGemstoneUrl = "https://gemstonero.com/i/GREY7288",
+            };
+
+            using var form = new SettingsForm(settings, () => settings);
+            using var bitmap = CaptureForm(form);
+
+            string[] sectionNames =
+            [
+                "Hide character name",
+                "Level-up moment",
+                "Join Discord button",
+                "Play Gemstone invite URL",
+                "Flavor text",
+                "Flavor text rotation interval in minutes",
+            ];
+
+            var borders = sectionNames
+                .Select(name => SampleCardBorder(bitmap, FindControl(form, name)))
+                .ToArray();
+            var baseline = borders[0];
+            foreach (var border in borders)
+            {
+                Assert.True(
+                    ColorDistance(baseline, border) <= 12,
+                    $"Section borders drifted. Baseline {FormatColor(baseline)}; sample {FormatColor(border)}.");
+            }
+        });
+    }
+
+    [Fact]
+    public void DisabledIntervalCardUsesAQuieterBorderThanEnabledCards()
+    {
+        RunOnSta(() =>
+        {
+            var settings = PresenceSettings.CreateDefault();
+            settings.FlavorText = false;
+            using var form = new SettingsForm(settings, () => settings);
+            using var bitmap = CaptureForm(form);
+
+            var enabledBorder = SampleCardBorder(bitmap, FindControl(form, "Flavor text"));
+            var disabledBorder = SampleCardBorder(bitmap, FindIntervalControl(form));
+            Assert.True(
+                Luminance(disabledBorder) > Luminance(enabledBorder) + 8,
+                $"Disabled interval border {FormatColor(disabledBorder)} should be lighter than enabled {FormatColor(enabledBorder)}.");
+        });
+    }
+
+    [Fact]
     public void ChildControlsFitInsideClientBoundsWithoutClippingOrOverlap()
     {
         RunOnSta(() =>
@@ -196,13 +255,59 @@ public class SettingsFormTests
         Assert.Equal(48, scaled.Height);
     }
 
+    static Bitmap CaptureForm(SettingsForm form)
+    {
+        form.StartPosition = FormStartPosition.Manual;
+        form.Location = new Point(-32000, -32000);
+        form.Show();
+        Application.DoEvents();
+
+        var bitmap = new Bitmap(form.Width, form.Height);
+        form.DrawToBitmap(bitmap, new Rectangle(Point.Empty, form.Size));
+        return bitmap;
+    }
+
     static Control FindIntervalControl(SettingsForm form) =>
-        Assert.Single(form.Controls.Cast<Control>(), control =>
-            control.AccessibleName == "Flavor text rotation interval in minutes");
+        FindControl(form, "Flavor text rotation interval in minutes");
 
     static Control FindPlayUrlControl(SettingsForm form) =>
-        Assert.Single(form.Controls.Cast<Control>(), control =>
-            control.AccessibleName == "Play Gemstone invite URL");
+        FindControl(form, "Play Gemstone invite URL");
+
+    static Control FindControl(SettingsForm form, string accessibleName) =>
+        Assert.Single(form.Controls.Cast<Control>(), control => control.AccessibleName == accessibleName);
+
+    static Color SampleCardBorder(Bitmap bitmap, Control control)
+    {
+        var y = control.Top + control.Height / 2;
+        Color? darkest = null;
+        var darkestScore = int.MaxValue;
+        var startX = Math.Max(0, control.Left);
+        var endX = Math.Min(bitmap.Width - 1, control.Left + 8);
+        for (var x = startX; x <= endX; x++)
+        {
+            var color = bitmap.GetPixel(x, y);
+            var score = color.R + color.G + color.B;
+            if (score < darkestScore)
+            {
+                darkestScore = score;
+                darkest = color;
+            }
+        }
+
+        return darkest ?? bitmap.GetPixel(startX, y);
+    }
+
+    static int ColorDistance(Color left, Color right)
+    {
+        var red = left.R - right.R;
+        var green = left.G - right.G;
+        var blue = left.B - right.B;
+        return (int)Math.Sqrt(red * red + green * green + blue * blue);
+    }
+
+    static int Luminance(Color color) => (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
+
+    static string FormatColor(Color color) => $"{color.R},{color.G},{color.B}";
 
     static void RunOnSta(Action action)
     {

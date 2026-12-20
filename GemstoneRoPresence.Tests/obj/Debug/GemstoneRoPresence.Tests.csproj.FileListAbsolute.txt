@@ -1,0 +1,24 @@
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\.msCoverageSourceRootsMapping_GemstoneRoPresence.Tests
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\GemstoneRoPresence.deps.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\GemstoneRoPresence.runtimeconfig.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\testhost.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\testhost.exe
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\xunit.runner.visualstudio.testadapter.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\xunit.runner.reporters.netcoreapp10.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\xunit.runner.utility.netcoreapp10.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\GemstoneRoPresence.Tests.deps.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\GemstoneRoPresence.Tests.runtimeconfig.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\GemstoneRoPresence.Tests.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\test-out\GemstoneRoPresence.Tests.pdb
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\GemstoneRoPresence.Tests.csproj.AssemblyReference.cache
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\GemstoneRoPresence.Tests.GeneratedMSBuildEditorConfig.editorconfig
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\GemstoneRoPresence.Tests.AssemblyInfoInputs.cache
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\GemstoneRoPresence.Tests.AssemblyInfo.cs
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\GemstoneRoPresence.Tests.csproj.CoreCompileInputs.cache
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\GemstoneRoPresence.Tests.sourcelink.json
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\Gemstone.95F922E9.Up2Date
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\GemstoneRoPresence.Tests.dll
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\refint\GemstoneRoPresence.Tests.dll
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\GemstoneRoPresence.Tests.pdb
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\GemstoneRoPresence.Tests.genruntimeconfig.cache
+g:\projects\gemstonero-screen-info-capture\GemstoneRoPresence.Tests\obj\Debug\ref\GemstoneRoPresence.Tests.dll

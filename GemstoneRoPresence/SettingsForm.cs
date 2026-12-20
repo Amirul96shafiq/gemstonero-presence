@@ -607,38 +607,9 @@ sealed class ParchmentOptionRow : Control
         var dpi = Math.Max(96, DeviceDpi);
         _dpi = dpi;
 
-        var margin = SyphonTheme.Scale(1.5f, dpi);
-        var cardRect = new RectangleF(
-            margin,
-            margin,
-            Width - margin * 2f - 1f,
-            Height - margin * 2f - 1f);
-        var radius = SyphonTheme.Scale(10f, dpi);
-
-        var topFill = _pressed
-            ? SyphonTheme.CardPressed
-            : _hovered
-                ? SyphonTheme.CardHover
-                : SyphonTheme.CardSurface;
-        var bottomFill = _pressed
-            ? Color.FromArgb(0xF0, 0xDF, 0xBB)
-            : _hovered
-                ? SyphonTheme.ParchmentHi
-                : Color.FromArgb(0xF9, 0xEE, 0xD6);
-
-        using (var cardPath = SyphonTheme.CreateRoundedRectPath(cardRect, radius))
-        {
-            using (var fillBrush = new LinearGradientBrush(cardRect, topFill, bottomFill, LinearGradientMode.Vertical))
-            {
-                graphics.FillPath(fillBrush, cardPath);
-            }
-
-            var borderColor = _hovered || _checked ? SyphonTheme.CardBorderHover : SyphonTheme.CardBorder;
-            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(1.15f, dpi))))
-            {
-                graphics.DrawPath(borderPen, cardPath);
-            }
-        }
+        var cardRect = SyphonTheme.GetCardBounds(Width, Height, dpi);
+        var radius = SyphonTheme.Scale(SyphonTheme.CardRadius, dpi);
+        SyphonTheme.DrawParchmentCard(graphics, cardRect, dpi, _hovered, _pressed);
 
         if (Focused && ShowFocusCues)
         {
@@ -963,30 +934,9 @@ sealed class ParchmentUrlRow : Control
         _dpi = dpi;
         LayoutUrlBox();
 
-        var margin = SyphonTheme.Scale(1.5f, dpi);
-        var cardRect = new RectangleF(
-            margin,
-            margin,
-            Width - margin * 2f - 1f,
-            Height - margin * 2f - 1f);
-        var radius = SyphonTheme.Scale(10f, dpi);
-
-        var topFill = _hovered ? SyphonTheme.CardHover : SyphonTheme.CardSurface;
-        var bottomFill = _hovered ? SyphonTheme.ParchmentHi : Color.FromArgb(0xF9, 0xEE, 0xD6);
-
-        using (var cardPath = SyphonTheme.CreateRoundedRectPath(cardRect, radius))
-        {
-            using (var fillBrush = new LinearGradientBrush(cardRect, topFill, bottomFill, LinearGradientMode.Vertical))
-            {
-                graphics.FillPath(fillBrush, cardPath);
-            }
-
-            var borderColor = _hovered || _urlBox.Focused ? SyphonTheme.CardBorderHover : SyphonTheme.CardBorder;
-            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(1.15f, dpi))))
-            {
-                graphics.DrawPath(borderPen, cardPath);
-            }
-        }
+        var cardRect = SyphonTheme.GetCardBounds(Width, Height, dpi);
+        var radius = SyphonTheme.Scale(SyphonTheme.CardRadius, dpi);
+        SyphonTheme.DrawParchmentCard(graphics, cardRect, dpi, _hovered, pressed: false);
 
         if (_urlBox.Focused && ShowFocusCues)
         {
@@ -1211,22 +1161,13 @@ sealed class ParchmentUrlRow : Control
             _wellBounds.Y + 0.5f,
             _wellBounds.Width - 1.5f,
             _wellBounds.Height - 1.5f);
-        var radius = SyphonTheme.Scale(7f, dpi);
         var focused = _urlBox.Focused || !string.IsNullOrEmpty(_error);
-
-        using (var path = SyphonTheme.CreateRoundedRectPath(rect, radius))
-        {
-            using (var fillBrush = new SolidBrush(SyphonTheme.ParchmentHi))
-            {
-                graphics.FillPath(fillBrush, path);
-            }
-
-            var borderColor = focused ? SyphonTheme.WellFrame : SyphonTheme.GoldLine;
-            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(1.2f, dpi))))
-            {
-                graphics.DrawPath(borderPen, path);
-            }
-        }
+        SyphonTheme.DrawParchmentWell(
+            graphics,
+            rect,
+            dpi,
+            SyphonTheme.ParchmentHi,
+            focused ? SyphonTheme.WellFrame : SyphonTheme.GoldLine);
     }
 }
 
@@ -1565,43 +1506,16 @@ sealed class ParchmentIntervalRow : Control
         _dpi = dpi;
         UpdateStepperBounds();
 
-        var margin = SyphonTheme.Scale(1.5f, dpi);
-        var cardRect = new RectangleF(
-            margin,
-            margin,
-            Width - margin * 2f - 1f,
-            Height - margin * 2f - 1f);
-        var radius = SyphonTheme.Scale(10f, dpi);
+        var cardRect = SyphonTheme.GetCardBounds(Width, Height, dpi);
+        var radius = SyphonTheme.Scale(SyphonTheme.CardRadius, dpi);
         var active = Enabled;
-
-        var topFill = !active
-            ? Color.FromArgb(220, SyphonTheme.ParchmentLo)
-            : _hovered
-                ? SyphonTheme.CardHover
-                : SyphonTheme.CardSurface;
-        var bottomFill = !active
-            ? Color.FromArgb(220, 0xF3, 0xE4, 0xC4)
-            : _hovered
-                ? SyphonTheme.ParchmentHi
-                : Color.FromArgb(0xF9, 0xEE, 0xD6);
-
-        using (var cardPath = SyphonTheme.CreateRoundedRectPath(cardRect, radius))
-        {
-            using (var fillBrush = new LinearGradientBrush(cardRect, topFill, bottomFill, LinearGradientMode.Vertical))
-            {
-                graphics.FillPath(fillBrush, cardPath);
-            }
-
-            var borderColor = !active
-                ? Color.FromArgb(90, SyphonTheme.GoldLine)
-                : _hovered
-                    ? SyphonTheme.CardBorderHover
-                    : SyphonTheme.CardBorder;
-            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(1.15f, dpi))))
-            {
-                graphics.DrawPath(borderPen, cardPath);
-            }
-        }
+        SyphonTheme.DrawParchmentCard(
+            graphics,
+            cardRect,
+            dpi,
+            _hovered && active,
+            pressed: false,
+            active);
 
         if (Focused && ShowFocusCues && active)
         {
@@ -1697,7 +1611,7 @@ sealed class ParchmentIntervalRow : Control
     void DrawStepButton(Graphics graphics, Rectangle bounds, bool plus, bool pressed, int dpi, bool active)
     {
         var rect = new RectangleF(bounds.X + 0.5f, bounds.Y + 0.5f, bounds.Width - 1.5f, bounds.Height - 1.5f);
-        var radius = SyphonTheme.Scale(7f, dpi);
+        var radius = SyphonTheme.Scale(SyphonTheme.WellRadius, dpi);
         var top = !active
             ? SyphonTheme.ParchmentLo
             : pressed
@@ -1718,8 +1632,8 @@ sealed class ParchmentIntervalRow : Control
                 graphics.FillPath(fillBrush, path);
             }
 
-            var borderColor = !active ? Color.FromArgb(110, SyphonTheme.GoldLine) : SyphonTheme.GoldLine;
-            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(1.15f, dpi))))
+            var borderColor = !active ? SyphonTheme.WellBorderDisabled : SyphonTheme.GoldLine;
+            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(SyphonTheme.CardBorderWidth, dpi))))
             {
                 graphics.DrawPath(borderPen, path);
             }
@@ -1748,26 +1662,13 @@ sealed class ParchmentIntervalRow : Control
             _valueBounds.Y + 0.5f,
             _valueBounds.Width - 1.5f,
             _valueBounds.Height - 1.5f);
-        var radius = SyphonTheme.Scale(7f, dpi);
         var fill = !active ? SyphonTheme.ParchmentLo : SyphonTheme.ParchmentHi;
-
-        using (var path = SyphonTheme.CreateRoundedRectPath(rect, radius))
-        {
-            using (var fillBrush = new SolidBrush(fill))
-            {
-                graphics.FillPath(fillBrush, path);
-            }
-
-            var borderColor = !active
-                ? Color.FromArgb(110, SyphonTheme.WellFrame)
-                : _editing || Focused
-                    ? SyphonTheme.WellFrame
-                    : SyphonTheme.GoldLine;
-            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(1.2f, dpi))))
-            {
-                graphics.DrawPath(borderPen, path);
-            }
-        }
+        var borderColor = !active
+            ? SyphonTheme.WellFrameDisabled
+            : _editing || Focused
+                ? SyphonTheme.WellFrame
+                : SyphonTheme.GoldLine;
+        SyphonTheme.DrawParchmentWell(graphics, rect, dpi, fill, borderColor);
 
         var display = _editing ? _editText : _value.ToString();
         var textColor = !active ? SyphonTheme.InkMuted : SyphonTheme.Ink;

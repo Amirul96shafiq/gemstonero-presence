@@ -25,3 +25,8 @@ C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.deps.jso
 C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.runtimeconfig.json
 C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.dll
 C:\Users\PC CUSTOM\AppData\Local\Temp\sg-icon-verify\GemstoneRoPresence.pdb
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\GemstoneRoPresence.exe
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\GemstoneRoPresence.deps.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\GemstoneRoPresence.runtimeconfig.json
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\GemstoneRoPresence.dll
+C:\Users\PC CUSTOM\AppData\Local\Temp\gemstone-presence-ui-audit\GemstoneRoPresence.pdb

@@ -13,7 +13,7 @@ using System.Reflection;
 [assembly: System.Reflection.AssemblyCompanyAttribute("GemstoneRoPresence")]
 [assembly: System.Reflection.AssemblyConfigurationAttribute("Debug")]
 [assembly: System.Reflection.AssemblyFileVersionAttribute("1.0.0.0")]
-[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+0bbb1148fc502f6adfd88b311fb590d4e527c64b")]
+[assembly: System.Reflection.AssemblyInformationalVersionAttribute("1.0.0+a6972aacb5d5803141924f69f82a5d83c2911c3c")]
 [assembly: System.Reflection.AssemblyProductAttribute("GemstoneRoPresence")]
 [assembly: System.Reflection.AssemblyTitleAttribute("GemstoneRoPresence")]
 [assembly: System.Reflection.AssemblyVersionAttribute("1.0.0.0")]

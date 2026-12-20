@@ -31,10 +31,23 @@ static class SyphonTheme
     public static readonly Color OnParchmentLine = Color.FromArgb(56, 0x9B, 0x6A, 0x1E);
 
     public static readonly Color CardSurface = Color.FromArgb(245, 0xFF, 0xFA, 0xF0);
+    public static readonly Color CardSurfaceBottom = Color.FromArgb(0xF9, 0xEE, 0xD6);
     public static readonly Color CardHover = Color.FromArgb(255, 0xFF, 0xFD, 0xF6);
     public static readonly Color CardPressed = Color.FromArgb(255, 0xF6, 0xE9, 0xCC);
+    public static readonly Color CardPressedBottom = Color.FromArgb(0xF0, 0xDF, 0xBB);
+    public static readonly Color CardDisabledSurface = Color.FromArgb(220, 0xF7, 0xEA, 0xD0);
+    public static readonly Color CardDisabledSurfaceBottom = Color.FromArgb(220, 0xF3, 0xE4, 0xC4);
     public static readonly Color CardBorder = Color.FromArgb(140, 0xD6, 0xAA, 0x5A);
     public static readonly Color CardBorderHover = Color.FromArgb(230, 0xB0, 0x82, 0x40);
+    public static readonly Color CardBorderDisabled = Color.FromArgb(90, 0xD6, 0xAA, 0x5A);
+    public static readonly Color WellBorderDisabled = Color.FromArgb(110, 0xD6, 0xAA, 0x5A);
+    public static readonly Color WellFrameDisabled = Color.FromArgb(110, 0xB0, 0x82, 0x40);
+
+    public const float CardMargin = 1.5f;
+    public const float CardRadius = 10f;
+    public const float CardBorderWidth = 1.15f;
+    public const float WellRadius = 7f;
+    public const float WellBorderWidth = 1.2f;
 
     public static readonly Color GreenHi = Color.FromArgb(0x4C, 0xBD, 0x4E);
     public static readonly Color GreenTop = Color.FromArgb(0x1C, 0x8B, 0x2C);
@@ -262,5 +275,81 @@ static class SyphonTheme
         using var path = CreateRoundedRectPath(bounds, radius);
         using var pen = new Pen(Royal, stroke);
         graphics.DrawPath(pen, path);
+    }
+
+    public static RectangleF GetCardBounds(int width, int height, int deviceDpi)
+    {
+        var margin = Scale(CardMargin, deviceDpi);
+        return new RectangleF(
+            margin,
+            margin,
+            width - margin * 2f - 1f,
+            height - margin * 2f - 1f);
+    }
+
+    public static void DrawParchmentCard(
+        Graphics graphics,
+        RectangleF cardRect,
+        int deviceDpi,
+        bool hovered,
+        bool pressed,
+        bool enabled = true)
+    {
+        var radius = Scale(CardRadius, deviceDpi);
+        Color topFill;
+        Color bottomFill;
+        Color borderColor;
+
+        if (!enabled)
+        {
+            topFill = CardDisabledSurface;
+            bottomFill = CardDisabledSurfaceBottom;
+            borderColor = CardBorderDisabled;
+        }
+        else if (pressed)
+        {
+            topFill = CardPressed;
+            bottomFill = CardPressedBottom;
+            borderColor = CardBorderHover;
+        }
+        else if (hovered)
+        {
+            topFill = CardHover;
+            bottomFill = ParchmentHi;
+            borderColor = CardBorderHover;
+        }
+        else
+        {
+            topFill = CardSurface;
+            bottomFill = CardSurfaceBottom;
+            borderColor = CardBorder;
+        }
+
+        using var cardPath = CreateRoundedRectPath(cardRect, radius);
+        using (var fillBrush = new LinearGradientBrush(cardRect, topFill, bottomFill, LinearGradientMode.Vertical))
+        {
+            graphics.FillPath(fillBrush, cardPath);
+        }
+
+        using var borderPen = new Pen(borderColor, Math.Max(1f, Scale(CardBorderWidth, deviceDpi)));
+        graphics.DrawPath(borderPen, cardPath);
+    }
+
+    public static void DrawParchmentWell(
+        Graphics graphics,
+        RectangleF bounds,
+        int deviceDpi,
+        Color fill,
+        Color borderColor)
+    {
+        var radius = Scale(WellRadius, deviceDpi);
+        using var path = CreateRoundedRectPath(bounds, radius);
+        using (var fillBrush = new SolidBrush(fill))
+        {
+            graphics.FillPath(fillBrush, path);
+        }
+
+        using var borderPen = new Pen(borderColor, Math.Max(1f, Scale(WellBorderWidth, deviceDpi)));
+        graphics.DrawPath(borderPen, path);
     }
 }
