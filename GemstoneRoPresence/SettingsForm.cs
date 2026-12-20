@@ -21,8 +21,7 @@ public sealed class SettingsForm : Form
     readonly ParchmentOptionRow _levelUpRow;
     readonly ParchmentOptionRow _joinRow;
     readonly ParchmentUrlRow _playUrlRow;
-    readonly ParchmentOptionRow _flavorRow;
-    readonly ParchmentIntervalRow _intervalRow;
+    readonly ParchmentFlavorRow _flavorRow;
     readonly int _initialIntervalMinutes;
     readonly string _initialPlayUrl;
     readonly SyphonPillButton _cancelButton;
@@ -96,23 +95,17 @@ public sealed class SettingsForm : Form
             TabIndex = 3,
         };
         _playUrlRow.ErrorChanged += (_, _) => ApplyLayout();
-        _flavorRow = new ParchmentOptionRow(
+        _initialIntervalMinutes = Math.Max(1, current.FlavorIntervalMinutes);
+        _flavorRow = new ParchmentFlavorRow(
             "Flavor text",
             "Show a rotating line when someone hovers over the SG logo in Discord.",
-            current.FlavorText)
-        {
-            TabIndex = 4,
-        };
-        _initialIntervalMinutes = Math.Max(1, current.FlavorIntervalMinutes);
-        _intervalRow = new ParchmentIntervalRow(
+            current.FlavorText,
             "Rotation interval",
             "Minutes between flavor line changes.",
             _initialIntervalMinutes)
         {
-            Enabled = current.FlavorText,
-            TabIndex = 5,
+            TabIndex = 4,
         };
-        _flavorRow.CheckedChanged += (_, _) => _intervalRow.Enabled = FlavorText;
 
         _cancelButton = new SyphonPillButton("Cancel", SyphonButtonVariant.Secondary)
         {
@@ -144,7 +137,6 @@ public sealed class SettingsForm : Form
         Controls.Add(_joinRow);
         Controls.Add(_playUrlRow);
         Controls.Add(_flavorRow);
-        Controls.Add(_intervalRow);
         Controls.Add(_cancelButton);
         Controls.Add(_saveButton);
 
@@ -190,10 +182,10 @@ public sealed class SettingsForm : Form
     {
         get
         {
-            _intervalRow.CommitPendingEdit();
-            return _intervalRow.Value;
+            _flavorRow.CommitPendingEdit();
+            return _flavorRow.IntervalMinutes;
         }
-        set => _intervalRow.Value = Math.Max(1, value);
+        set => _flavorRow.IntervalMinutes = Math.Max(1, value);
     }
 
     public void SaveChanges() => CommitSave();
@@ -396,12 +388,7 @@ public sealed class SettingsForm : Form
         _flavorRow.UpdateDpiMetrics(dpi);
         var flavorHeight = _flavorRow.MeasurePreferredHeight(contentWidth);
         _flavorRow.Bounds = new Rectangle(padX, cursorY, contentWidth, flavorHeight);
-        cursorY += flavorHeight + rowGap;
-
-        _intervalRow.UpdateDpiMetrics(dpi);
-        var intervalHeight = _intervalRow.MeasurePreferredHeight(contentWidth);
-        _intervalRow.Bounds = new Rectangle(padX, cursorY, contentWidth, intervalHeight);
-        _footerLineY = _intervalRow.Bottom + SyphonTheme.ScaleInt(14, dpi);
+        _footerLineY = _flavorRow.Bottom + SyphonTheme.ScaleInt(14, dpi);
 
         var buttonHeight = SyphonTheme.ScaleInt(38, dpi);
         var buttonGap = SyphonTheme.ScaleInt(10, dpi);
@@ -660,6 +647,362 @@ sealed class ParchmentOptionRow : Control
         }
 
         base.Dispose(disposing);
+    }
+
+    void Toggle()
+    {
+        Checked = !Checked;
+    }
+
+    void DrawToggleSwitch(Graphics graphics, RectangleF trackRect, int dpi)
+    {
+        var trackRadius = trackRect.Height / 2f;
+        using (var trackPath = SyphonTheme.CreateRoundedRectPath(trackRect, trackRadius))
+        {
+            if (_checked)
+            {
+                using var onBrush = new LinearGradientBrush(trackRect, SyphonTheme.GreenHi, SyphonTheme.GreenLo, LinearGradientMode.Vertical);
+                onBrush.InterpolationColors = new ColorBlend
+                {
+                    Colors = [SyphonTheme.GreenHi, SyphonTheme.Green, SyphonTheme.GreenMid, SyphonTheme.GreenLo],
+                    Positions = [0f, 0.25f, 0.65f, 1f],
+                };
+                graphics.FillPath(onBrush, trackPath);
+
+                using var borderPen = new Pen(SyphonTheme.GreenEdge, Math.Max(1.2f, SyphonTheme.Scale(1.3f, dpi)));
+                graphics.DrawPath(borderPen, trackPath);
+            }
+            else
+            {
+                using var offBrush = new LinearGradientBrush(trackRect, SyphonTheme.ToggleOffTop, SyphonTheme.ToggleOffBottom, LinearGradientMode.Vertical);
+                graphics.FillPath(offBrush, trackPath);
+
+                using var borderPen = new Pen(SyphonTheme.WellFrame, Math.Max(1.2f, SyphonTheme.Scale(1.3f, dpi)));
+                graphics.DrawPath(borderPen, trackPath);
+            }
+        }
+
+        var thumbInset = SyphonTheme.Scale(3f, dpi);
+        var thumbSize = trackRect.Height - thumbInset * 2f;
+        var thumbX = _checked
+            ? trackRect.Right - thumbInset - thumbSize
+            : trackRect.Left + thumbInset;
+        var thumbRect = new RectangleF(thumbX, trackRect.Top + thumbInset, thumbSize, thumbSize);
+
+        var shadowRect = new RectangleF(thumbRect.X, thumbRect.Y + SyphonTheme.Scale(1f, dpi), thumbRect.Width, thumbRect.Height);
+        using (var shadowBrush = new SolidBrush(Color.FromArgb(65, 0x3D, 0x26, 0x0A)))
+        {
+            graphics.FillEllipse(shadowBrush, shadowRect);
+        }
+
+        using (var thumbBrush = new LinearGradientBrush(thumbRect, SyphonTheme.OnGreen, SyphonTheme.SecondaryBottom, LinearGradientMode.Vertical))
+        {
+            graphics.FillEllipse(thumbBrush, thumbRect);
+        }
+
+        var thumbBorder = _checked ? SyphonTheme.GoldLine : SyphonTheme.WellFrame;
+        using (var thumbPen = new Pen(thumbBorder, Math.Max(1f, SyphonTheme.Scale(1f, dpi))))
+        {
+            graphics.DrawEllipse(thumbPen, thumbRect);
+        }
+    }
+}
+
+sealed class ParchmentFlavorRow : Control
+{
+    readonly string _title;
+    readonly string _description;
+    readonly ParchmentIntervalRow _intervalRow;
+    Font _titleFont;
+    Font _descriptionFont;
+    bool _checked;
+    bool _hovered;
+    bool _pressed;
+    int _dpi = 96;
+    int _headerHeight;
+
+    public ParchmentFlavorRow(
+        string title,
+        string description,
+        bool initialValue,
+        string intervalTitle,
+        string intervalDescription,
+        int initialIntervalMinutes)
+    {
+        _title = title;
+        _description = description;
+        _checked = initialValue;
+
+        SetStyle(
+            ControlStyles.AllPaintingInWmPaint
+            | ControlStyles.UserPaint
+            | ControlStyles.OptimizedDoubleBuffer
+            | ControlStyles.ResizeRedraw
+            | ControlStyles.Selectable
+            | ControlStyles.SupportsTransparentBackColor,
+            true);
+
+        BackColor = Color.Transparent;
+        TabStop = true;
+        Cursor = Cursors.Hand;
+        AccessibleName = title;
+        AccessibleDescription = description;
+        AccessibleRole = AccessibleRole.CheckButton;
+
+        _titleFont = SyphonTheme.CreateSerifFont(10.5f, FontStyle.Bold);
+        _descriptionFont = SyphonTheme.CreateUiFont(8.75f, FontStyle.Regular);
+
+        _intervalRow = new ParchmentIntervalRow(intervalTitle, intervalDescription, initialIntervalMinutes, embedded: true)
+        {
+            Enabled = initialValue,
+            TabIndex = 0,
+        };
+        _intervalRow.GotFocus += (_, _) => Invalidate();
+        _intervalRow.LostFocus += (_, _) => Invalidate();
+        _intervalRow.MouseEnter += (_, _) =>
+        {
+            _hovered = true;
+            Invalidate();
+        };
+        _intervalRow.MouseLeave += (_, _) =>
+        {
+            if (!ClientRectangle.Contains(PointToClient(MousePosition)))
+            {
+                _hovered = false;
+                _pressed = false;
+                Invalidate();
+            }
+        };
+        Controls.Add(_intervalRow);
+    }
+
+    public event EventHandler? CheckedChanged;
+
+    public bool Checked
+    {
+        get => _checked;
+        set
+        {
+            if (_checked == value)
+            {
+                return;
+            }
+
+            _checked = value;
+            _intervalRow.Enabled = _checked;
+            Invalidate();
+            CheckedChanged?.Invoke(this, EventArgs.Empty);
+        }
+    }
+
+    public int IntervalMinutes
+    {
+        get => _intervalRow.Value;
+        set => _intervalRow.Value = Math.Max(1, value);
+    }
+
+    public void CommitPendingEdit() => _intervalRow.CommitPendingEdit();
+
+    public void UpdateDpiMetrics(int dpi)
+    {
+        _dpi = Math.Max(96, dpi);
+        _intervalRow.UpdateDpiMetrics(_dpi);
+        LayoutInterval();
+    }
+
+    public int MeasurePreferredHeight(int width)
+    {
+        _headerHeight = MeasureHeaderHeight(width);
+        return _headerHeight + _intervalRow.MeasurePreferredHeight(width);
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        LayoutInterval();
+    }
+
+    protected override void OnMouseEnter(EventArgs e)
+    {
+        base.OnMouseEnter(e);
+        _hovered = true;
+        Invalidate();
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (!ClientRectangle.Contains(PointToClient(MousePosition)))
+        {
+            _hovered = false;
+            _pressed = false;
+            Cursor = Cursors.Default;
+            Invalidate();
+        }
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        Cursor = e.Y < _headerHeight ? Cursors.Hand : Cursors.Default;
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button == MouseButtons.Left && e.Y < _headerHeight)
+        {
+            Focus();
+            _pressed = true;
+            Invalidate();
+        }
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button == MouseButtons.Left && _pressed)
+        {
+            _pressed = false;
+            if (ClientRectangle.Contains(e.Location) && e.Y < _headerHeight)
+            {
+                Toggle();
+            }
+            else
+            {
+                Invalidate();
+            }
+        }
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (e.KeyCode == Keys.Space)
+        {
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            Toggle();
+        }
+    }
+
+    protected override void OnGotFocus(EventArgs e)
+    {
+        base.OnGotFocus(e);
+        Invalidate();
+    }
+
+    protected override void OnLostFocus(EventArgs e)
+    {
+        base.OnLostFocus(e);
+        Invalidate();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var graphics = e.Graphics;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+
+        var dpi = Math.Max(96, DeviceDpi);
+        _dpi = dpi;
+        LayoutInterval();
+
+        var cardRect = SyphonTheme.GetCardBounds(Width, Height, dpi);
+        var radius = SyphonTheme.Scale(SyphonTheme.CardRadius, dpi);
+        SyphonTheme.DrawParchmentCard(graphics, cardRect, dpi, _hovered, _pressed);
+
+        if ((Focused || _intervalRow.Focused) && ShowFocusCues)
+        {
+            SyphonTheme.DrawFocusRing(graphics, cardRect, radius, dpi);
+        }
+
+        var padX = SyphonTheme.ScaleInt(14, dpi);
+        var padY = SyphonTheme.ScaleInt(11, dpi);
+        var toggleWidth = SyphonTheme.ScaleInt(46, dpi);
+        var toggleHeight = SyphonTheme.ScaleInt(24, dpi);
+        var columnGap = SyphonTheme.ScaleInt(14, dpi);
+        var textGap = SyphonTheme.ScaleInt(3, dpi);
+
+        var toggleRect = new RectangleF(
+            Width - padX - toggleWidth,
+            padY + Math.Max(0, (_headerHeight - padY * 2 - toggleHeight) / 2f),
+            toggleWidth,
+            toggleHeight);
+        DrawToggleSwitch(graphics, toggleRect, dpi);
+
+        var textWidth = Math.Max(60, (int)toggleRect.Left - columnGap - padX);
+        var titleRect = new Rectangle(padX, padY, textWidth, Math.Max(1, _headerHeight - padY));
+        var titleFlags = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding;
+        var titleSize = TextRenderer.MeasureText(graphics, _title, _titleFont, titleRect.Size, titleFlags);
+        var titleColor = _hovered ? SyphonTheme.Royal : SyphonTheme.Ink;
+        TextRenderer.DrawText(graphics, _title, _titleFont, titleRect, titleColor, titleFlags);
+
+        var descriptionRect = new Rectangle(
+            padX,
+            padY + titleSize.Height + textGap,
+            textWidth,
+            Math.Max(1, _headerHeight - padY - titleSize.Height - textGap));
+        TextRenderer.DrawText(
+            graphics,
+            _description,
+            _descriptionFont,
+            descriptionRect,
+            SyphonTheme.InkMuted,
+            titleFlags);
+
+        var dividerY = Math.Max(padY, _headerHeight - SyphonTheme.Scale(1f, dpi));
+        using var dividerPen = new Pen(SyphonTheme.OnParchmentLine, Math.Max(1f, SyphonTheme.Scale(1f, dpi)));
+        graphics.DrawLine(dividerPen, padX, dividerY, Width - padX, dividerY);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _titleFont.Dispose();
+            _descriptionFont.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    int MeasureHeaderHeight(int width)
+    {
+        var padX = SyphonTheme.ScaleInt(14, _dpi);
+        var padY = SyphonTheme.ScaleInt(11, _dpi);
+        var toggleWidth = SyphonTheme.ScaleInt(46, _dpi);
+        var columnGap = SyphonTheme.ScaleInt(14, _dpi);
+        var textGap = SyphonTheme.ScaleInt(3, _dpi);
+        var textWidth = Math.Max(80, width - padX * 2 - toggleWidth - columnGap);
+
+        var titleSize = TextRenderer.MeasureText(
+            _title,
+            _titleFont,
+            new Size(textWidth, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+        var descriptionSize = TextRenderer.MeasureText(
+            _description,
+            _descriptionFont,
+            new Size(textWidth, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+
+        var textHeight = titleSize.Height + textGap + descriptionSize.Height;
+        var toggleHeight = SyphonTheme.ScaleInt(24, _dpi);
+        return padY * 2 + Math.Max(textHeight, toggleHeight);
+    }
+
+    void LayoutInterval()
+    {
+        if (Width <= 0)
+        {
+            return;
+        }
+
+        _headerHeight = MeasureHeaderHeight(Width);
+        var intervalHeight = Math.Max(1, Height - _headerHeight);
+        _intervalRow.Bounds = new Rectangle(0, _headerHeight, Width, intervalHeight);
     }
 
     void Toggle()
@@ -1178,6 +1521,7 @@ sealed class ParchmentIntervalRow : Control
 
     readonly string _title;
     readonly string _description;
+    readonly bool _embedded;
     Font _titleFont;
     Font _descriptionFont;
     Font _valueFont;
@@ -1192,10 +1536,11 @@ sealed class ParchmentIntervalRow : Control
     Rectangle _plusBounds;
     Rectangle _valueBounds;
 
-    public ParchmentIntervalRow(string title, string description, int initialValue)
+    public ParchmentIntervalRow(string title, string description, int initialValue, bool embedded = false)
     {
         _title = title;
         _description = description;
+        _embedded = embedded;
         _value = Math.Max(MinimumMinutes, initialValue);
 
         SetStyle(
@@ -1246,7 +1591,8 @@ sealed class ParchmentIntervalRow : Control
     public int MeasurePreferredHeight(int width)
     {
         var padX = SyphonTheme.ScaleInt(14, _dpi);
-        var padY = SyphonTheme.ScaleInt(11, _dpi);
+        var padTop = ContentPadTop(_dpi);
+        var padBottom = ContentPadBottom(_dpi);
         var stepperWidth = MeasureStepperWidth(_dpi);
         var columnGap = SyphonTheme.ScaleInt(14, _dpi);
         var textGap = SyphonTheme.ScaleInt(3, _dpi);
@@ -1265,7 +1611,7 @@ sealed class ParchmentIntervalRow : Control
 
         var textHeight = titleSize.Height + textGap + descriptionSize.Height;
         var stepperHeight = SyphonTheme.ScaleInt(28, _dpi);
-        return padY * 2 + Math.Max(textHeight, stepperHeight);
+        return padTop + padBottom + Math.Max(textHeight, stepperHeight);
     }
 
     public void CommitPendingEdit()
@@ -1506,28 +1852,32 @@ sealed class ParchmentIntervalRow : Control
         _dpi = dpi;
         UpdateStepperBounds();
 
-        var cardRect = SyphonTheme.GetCardBounds(Width, Height, dpi);
-        var radius = SyphonTheme.Scale(SyphonTheme.CardRadius, dpi);
         var active = Enabled;
-        SyphonTheme.DrawParchmentCard(
-            graphics,
-            cardRect,
-            dpi,
-            _hovered && active,
-            pressed: false,
-            active);
-
-        if (Focused && ShowFocusCues && active)
+        if (!_embedded)
         {
-            SyphonTheme.DrawFocusRing(graphics, cardRect, radius, dpi);
+            var cardRect = SyphonTheme.GetCardBounds(Width, Height, dpi);
+            var radius = SyphonTheme.Scale(SyphonTheme.CardRadius, dpi);
+            SyphonTheme.DrawParchmentCard(
+                graphics,
+                cardRect,
+                dpi,
+                _hovered && active,
+                pressed: false,
+                active);
+
+            if (Focused && ShowFocusCues && active)
+            {
+                SyphonTheme.DrawFocusRing(graphics, cardRect, radius, dpi);
+            }
         }
 
         var padX = SyphonTheme.ScaleInt(14, dpi);
-        var padY = SyphonTheme.ScaleInt(11, dpi);
+        var padTop = ContentPadTop(dpi);
+        var padBottom = ContentPadBottom(dpi);
         var columnGap = SyphonTheme.ScaleInt(14, dpi);
         var textGap = SyphonTheme.ScaleInt(3, dpi);
         var textWidth = Math.Max(60, _minusBounds.Left - columnGap - padX);
-        var titleRect = new Rectangle(padX, padY, textWidth, Height - padY * 2);
+        var titleRect = new Rectangle(padX, padTop, textWidth, Math.Max(1, Height - padTop - padBottom));
         var titleFlags = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding;
         var titleSize = TextRenderer.MeasureText(graphics, _title, _titleFont, titleRect.Size, titleFlags);
         var titleColor = !active ? SyphonTheme.InkMuted : _hovered ? SyphonTheme.Royal : SyphonTheme.Ink;
@@ -1535,9 +1885,9 @@ sealed class ParchmentIntervalRow : Control
 
         var descriptionRect = new Rectangle(
             padX,
-            padY + titleSize.Height + textGap,
+            padTop + titleSize.Height + textGap,
             textWidth,
-            Math.Max(1, Height - padY * 2 - titleSize.Height - textGap));
+            Math.Max(1, Height - padTop - padBottom - titleSize.Height - textGap));
         TextRenderer.DrawText(
             graphics,
             _description,
@@ -1593,12 +1943,21 @@ sealed class ParchmentIntervalRow : Control
         var buttonSize = SyphonTheme.ScaleInt(28, dpi);
         var valueWidth = SyphonTheme.ScaleInt(56, dpi);
         var gap = SyphonTheme.ScaleInt(4, dpi);
-        var top = Math.Max(0, (Height - buttonSize) / 2);
+        var padTop = ContentPadTop(dpi);
+        var padBottom = ContentPadBottom(dpi);
+        var contentHeight = Math.Max(buttonSize, Height - padTop - padBottom);
+        var top = padTop + Math.Max(0, (contentHeight - buttonSize) / 2);
         var plusLeft = Width - padX - buttonSize;
         _plusBounds = new Rectangle(plusLeft, top, buttonSize, buttonSize);
         _valueBounds = new Rectangle(_plusBounds.Left - gap - valueWidth, top, valueWidth, buttonSize);
         _minusBounds = new Rectangle(_valueBounds.Left - gap - buttonSize, top, buttonSize, buttonSize);
     }
+
+    int ContentPadTop(int dpi) =>
+        SyphonTheme.ScaleInt(_embedded ? 10 : 11, dpi);
+
+    int ContentPadBottom(int dpi) =>
+        SyphonTheme.ScaleInt(11, dpi);
 
     static int MeasureStepperWidth(int dpi)
     {

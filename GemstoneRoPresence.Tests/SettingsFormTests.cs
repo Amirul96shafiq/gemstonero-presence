@@ -169,7 +169,6 @@ public class SettingsFormTests
                 "Join Discord button",
                 "Play Gemstone invite URL",
                 "Flavor text",
-                "Flavor text rotation interval in minutes",
             ];
 
             var borders = sectionNames
@@ -186,20 +185,44 @@ public class SettingsFormTests
     }
 
     [Fact]
-    public void DisabledIntervalCardUsesAQuieterBorderThanEnabledCards()
+    public void RotationIntervalSitsInsideTheFlavorTextCard()
     {
         RunOnSta(() =>
         {
-            var settings = PresenceSettings.CreateDefault();
-            settings.FlavorText = false;
-            using var form = new SettingsForm(settings, () => settings);
-            using var bitmap = CaptureForm(form);
+            var defaults = PresenceSettings.CreateDefault();
+            using var form = new SettingsForm(defaults, () => defaults);
+            form.CreateControl();
 
-            var enabledBorder = SampleCardBorder(bitmap, FindControl(form, "Flavor text"));
-            var disabledBorder = SampleCardBorder(bitmap, FindIntervalControl(form));
+            var flavor = FindControl(form, "Flavor text");
+            var interval = FindIntervalControl(form);
+            Assert.Same(flavor, interval.Parent);
             Assert.True(
-                Luminance(disabledBorder) > Luminance(enabledBorder) + 8,
-                $"Disabled interval border {FormatColor(disabledBorder)} should be lighter than enabled {FormatColor(enabledBorder)}.");
+                flavor.ClientRectangle.Contains(interval.Bounds),
+                $"Interval bounds {interval.Bounds} should sit inside flavor card {flavor.ClientRectangle}.");
+            Assert.True(interval.Top > 0, "Rotation interval should sit below the flavor text header.");
+        });
+    }
+
+    [Fact]
+    public void DisabledIntervalStepperUsesQuieterColorsThanWhenFlavorTextIsOn()
+    {
+        RunOnSta(() =>
+        {
+            var enabledSettings = PresenceSettings.CreateDefault();
+            enabledSettings.FlavorText = true;
+            using var enabledForm = new SettingsForm(enabledSettings, () => enabledSettings);
+            using var enabledBitmap = CaptureForm(enabledForm);
+            var enabledSample = SampleStepperWell(enabledBitmap, FindIntervalControl(enabledForm));
+
+            var disabledSettings = PresenceSettings.CreateDefault();
+            disabledSettings.FlavorText = false;
+            using var disabledForm = new SettingsForm(disabledSettings, () => disabledSettings);
+            using var disabledBitmap = CaptureForm(disabledForm);
+            var disabledSample = SampleStepperWell(disabledBitmap, FindIntervalControl(disabledForm));
+
+            Assert.True(
+                ColorDistance(enabledSample, disabledSample) > 8,
+                $"Disabled interval well {FormatColor(disabledSample)} should differ from enabled {FormatColor(enabledSample)}.");
         });
     }
 
@@ -217,7 +240,7 @@ public class SettingsFormTests
             var controls = form.Controls.Cast<Control>().ToArray();
             Assert.Equal(4, controls.Count(control => control.AccessibleRole == AccessibleRole.CheckButton));
             Assert.Contains(controls, control => control.AccessibleName == "Flavor text");
-            Assert.Contains(controls, control => control.AccessibleName == "Flavor text rotation interval in minutes");
+            Assert.Contains(EnumerateControls(form), control => control.AccessibleName == "Flavor text rotation interval in minutes");
             Assert.Contains(controls, control => control.AccessibleName == "Play Gemstone invite URL");
             Assert.DoesNotContain(controls, control => control is NumericUpDown);
             foreach (var control in controls)
@@ -227,6 +250,13 @@ public class SettingsFormTests
                     client.Contains(control.Bounds),
                     $"Control {control.GetType().Name} bounds {control.Bounds} exceed form client bounds {client}.");
             }
+
+            var flavor = FindControl(form, "Flavor text");
+            var interval = FindIntervalControl(form);
+            Assert.True(interval.Width > 0 && interval.Height > 0, "Rotation interval has empty size.");
+            Assert.True(
+                flavor.ClientRectangle.Contains(interval.Bounds),
+                $"Interval bounds {interval.Bounds} exceed flavor card {flavor.ClientRectangle}.");
 
             for (var i = 0; i < controls.Length; i++)
             {
@@ -273,16 +303,35 @@ public class SettingsFormTests
     static Control FindPlayUrlControl(SettingsForm form) =>
         FindControl(form, "Play Gemstone invite URL");
 
-    static Control FindControl(SettingsForm form, string accessibleName) =>
-        Assert.Single(form.Controls.Cast<Control>(), control => control.AccessibleName == accessibleName);
+    static Control FindControl(SettingsForm form, string accessibleName)
+    {
+        var matches = EnumerateControls(form)
+            .Where(control => control.AccessibleName == accessibleName)
+            .ToArray();
+        var topLevel = matches.Where(control => control.Parent == form).ToArray();
+        return topLevel.Length == 1 ? topLevel[0] : Assert.Single(matches);
+    }
+
+    static IEnumerable<Control> EnumerateControls(Control root)
+    {
+        foreach (Control child in root.Controls)
+        {
+            yield return child;
+            foreach (var nested in EnumerateControls(child))
+            {
+                yield return nested;
+            }
+        }
+    }
 
     static Color SampleCardBorder(Bitmap bitmap, Control control)
     {
-        var y = control.Top + control.Height / 2;
+        var origin = FormOrigin(control);
+        var y = origin.Y + control.Height / 2;
         Color? darkest = null;
         var darkestScore = int.MaxValue;
-        var startX = Math.Max(0, control.Left);
-        var endX = Math.Min(bitmap.Width - 1, control.Left + 8);
+        var startX = Math.Max(0, origin.X);
+        var endX = Math.Min(bitmap.Width - 1, origin.X + 8);
         for (var x = startX; x <= endX; x++)
         {
             var color = bitmap.GetPixel(x, y);
@@ -297,6 +346,27 @@ public class SettingsFormTests
         return darkest ?? bitmap.GetPixel(startX, y);
     }
 
+    static Color SampleStepperWell(Bitmap bitmap, Control interval)
+    {
+        var origin = FormOrigin(interval);
+        var x = Math.Clamp(origin.X + interval.Width - 70, 0, bitmap.Width - 1);
+        var y = Math.Clamp(origin.Y + interval.Height / 2, 0, bitmap.Height - 1);
+        return bitmap.GetPixel(x, y);
+    }
+
+    static Point FormOrigin(Control control)
+    {
+        var x = control.Left;
+        var y = control.Top;
+        for (var parent = control.Parent; parent is not null and not Form; parent = parent.Parent)
+        {
+            x += parent.Left;
+            y += parent.Top;
+        }
+
+        return new Point(x, y);
+    }
+
     static int ColorDistance(Color left, Color right)
     {
         var red = left.R - right.R;
@@ -304,8 +374,6 @@ public class SettingsFormTests
         var blue = left.B - right.B;
         return (int)Math.Sqrt(red * red + green * green + blue * blue);
     }
-
-    static int Luminance(Color color) => (color.R * 299 + color.G * 587 + color.B * 114) / 1000;
 
     static string FormatColor(Color color) => $"{color.R},{color.G},{color.B}";
 
