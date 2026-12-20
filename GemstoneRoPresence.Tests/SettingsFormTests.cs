@@ -19,6 +19,7 @@ public class SettingsFormTests
                 FlavorIntervalMinutes = 15,
                 ShowJoinDiscordButton = false,
                 JoinDiscordUrl = "https://discord.gg/example",
+                PlayGemstoneUrl = "https://gemstonero.com/i/EXAMPLE",
             };
 
             using var form = new SettingsForm(initial, () => initial);
@@ -29,6 +30,7 @@ public class SettingsFormTests
             Assert.Equal(15, form.FlavorIntervalMinutes);
             Assert.False(FindIntervalControl(form).Enabled);
             Assert.False(form.ShowJoinDiscordButton);
+            Assert.Equal("https://gemstonero.com/i/EXAMPLE", form.PlayGemstoneUrl);
             Assert.Null(form.Saved);
         });
     }
@@ -72,6 +74,7 @@ public class SettingsFormTests
                 LevelUpMoment = true,
                 ShowJoinDiscordButton = true,
                 JoinDiscordUrl = "https://discord.gg/initial",
+                PlayGemstoneUrl = "https://gemstonero.com/i/INITIAL",
             };
             var latest = new PresenceSettings
             {
@@ -81,6 +84,7 @@ public class SettingsFormTests
                 FlavorLines = ["Custom line."],
                 ShowJoinDiscordButton = true,
                 JoinDiscordUrl = "https://discord.gg/updated-on-disk",
+                PlayGemstoneUrl = "https://gemstonero.com/i/UPDATED",
             };
 
             using var form = new SettingsForm(initial, () => latest);
@@ -101,6 +105,42 @@ public class SettingsFormTests
             Assert.Equal("Custom line.", Assert.Single(form.Saved.FlavorLines));
             Assert.False(form.Saved.ShowJoinDiscordButton);
             Assert.Equal("https://discord.gg/updated-on-disk", form.Saved.JoinDiscordUrl);
+            Assert.Equal("https://gemstonero.com/i/UPDATED", form.Saved.PlayGemstoneUrl);
+        });
+    }
+
+    [Fact]
+    public void SavingWritesAnEditedPlayInviteUrl()
+    {
+        RunOnSta(() =>
+        {
+            var initial = PresenceSettings.CreateDefault();
+            using var form = new SettingsForm(initial, () => initial);
+
+            Assert.Equal("", form.PlayGemstoneUrl);
+            form.PlayGemstoneUrl = "https://gemstonero.com/i/PLAYER1";
+            form.SaveChanges();
+
+            Assert.Equal(DialogResult.OK, form.DialogResult);
+            Assert.Equal("https://gemstonero.com/i/PLAYER1", form.Saved!.PlayGemstoneUrl);
+        });
+    }
+
+    [Fact]
+    public void InvalidPlayInviteUrlKeepsTheDialogOpen()
+    {
+        RunOnSta(() =>
+        {
+            var initial = PresenceSettings.CreateDefault();
+            using var form = new SettingsForm(initial, () => initial);
+            form.CreateControl();
+            form.PlayGemstoneUrl = "gemstonero.com/i/not-a-url";
+
+            form.SaveChanges();
+
+            Assert.Null(form.Saved);
+            Assert.NotEqual(DialogResult.OK, form.DialogResult);
+            Assert.True(form.ClientRectangle.Contains(FindPlayUrlControl(form).Bounds));
         });
     }
 
@@ -119,6 +159,7 @@ public class SettingsFormTests
             Assert.Equal(4, controls.Count(control => control.AccessibleRole == AccessibleRole.CheckButton));
             Assert.Contains(controls, control => control.AccessibleName == "Flavor text");
             Assert.Contains(controls, control => control.AccessibleName == "Flavor text rotation interval in minutes");
+            Assert.Contains(controls, control => control.AccessibleName == "Play Gemstone invite URL");
             Assert.DoesNotContain(controls, control => control is NumericUpDown);
             foreach (var control in controls)
             {
@@ -158,6 +199,10 @@ public class SettingsFormTests
     static Control FindIntervalControl(SettingsForm form) =>
         Assert.Single(form.Controls.Cast<Control>(), control =>
             control.AccessibleName == "Flavor text rotation interval in minutes");
+
+    static Control FindPlayUrlControl(SettingsForm form) =>
+        Assert.Single(form.Controls.Cast<Control>(), control =>
+            control.AccessibleName == "Play Gemstone invite URL");
 
     static void RunOnSta(Action action)
     {

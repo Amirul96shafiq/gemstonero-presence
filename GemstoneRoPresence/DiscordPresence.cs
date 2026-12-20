@@ -167,17 +167,21 @@ public sealed class DiscordPresence : IDisposable
             node["assets"] = assets;
         }
 
-        var buttons = new JsonArray();
-        foreach (var button in activity.Buttons)
+        if (activity.Buttons.Count > 0)
         {
-            buttons.Add(new JsonObject
+            var buttons = new JsonArray();
+            foreach (var button in activity.Buttons)
             {
-                ["label"] = button.Label,
-                ["url"] = button.Url,
-            });
+                buttons.Add(new JsonObject
+                {
+                    ["label"] = button.Label,
+                    ["url"] = button.Url,
+                });
+            }
+
+            node["buttons"] = buttons;
         }
 
-        node["buttons"] = buttons;
         return node;
     }
 

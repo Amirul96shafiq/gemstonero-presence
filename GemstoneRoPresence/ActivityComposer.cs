@@ -17,9 +17,9 @@ public static class ActivityComposer
 {
     public const string LargeImageKey = "syphongo";
     public const string PlayLabel = "Play Gemstone";
-    public const string PlayUrl = "https://gemstonero.com/i/GREY7288";
     public const string JoinLabel = "Join Discord";
     public const string HiddenDetails = "Gemstone RO";
+    public const int MaxButtonUrlLength = 512;
 
     public static ActivityPresentation Compose(
         string activityName,
@@ -45,10 +45,12 @@ public static class ActivityComposer
             smallText = jobName;
         }
 
-        var buttons = new List<ActivityButton>
+        var buttons = new List<ActivityButton>();
+        if (IsButtonUrl(settings.PlayGemstoneUrl))
         {
-            new(PlayLabel, PlayUrl),
-        };
+            buttons.Add(new(PlayLabel, settings.PlayGemstoneUrl.Trim()));
+        }
+
         if (settings.ShowJoinDiscordButton && IsHttpUrl(settings.JoinDiscordUrl))
         {
             buttons.Add(new(JoinLabel, settings.JoinDiscordUrl.Trim()));
@@ -76,4 +78,7 @@ public static class ActivityComposer
         return Uri.TryCreate(url.Trim(), UriKind.Absolute, out var uri)
             && (uri.Scheme == Uri.UriSchemeHttp || uri.Scheme == Uri.UriSchemeHttps);
     }
+
+    public static bool IsButtonUrl(string? url) =>
+        IsHttpUrl(url) && url!.Trim().Length <= MaxButtonUrlLength;
 }

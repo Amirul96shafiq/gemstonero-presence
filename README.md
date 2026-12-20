@@ -25,7 +25,7 @@ OCR works only with the **Legacy UI theme**, and only while **Basic Info** is **
 |                                                                                                                                                                                                                                                                                                                      |                                                                                                                                                                                                               |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | **Live Discord Rich Presence** ![Live Discord Rich Presence card showing SyphonPC version, IGN, Job, Level, timer, SG logo, and job badge](docs/images/discord-presence.png) Shows game version, IGN (or privacy mode), Job & Base/Job Lv., elapsed timer, job small-badge, rotating hover text, and action buttons. | **Captured Region (Top-Left Only)** ![Top-left 320x175 Basic Info panel crop from SyphonPC](docs/images/ocr-capture.png) Only the scaled `320×175` Basic Info box is captured and read every 5s.              |
-| **Parchment Settings UI** ![Syphon-themed Settings window with toggles and rotation interval](docs/images/settings-ui.png)                                                                                                                                                                                           | **87 Job Small-Badges** ![Sample grid of Gemstone RO job badges displayed in Discord Rich Presence](docs/images/job-badges.png) Maps 89 job classes (Novice through 4th & Expanded jobs) from `Assets/jobs/`. |
+| **Parchment Settings UI** ![Syphon-themed Settings window with toggles, masked Play Gemstone invite URL, and rotation interval](docs/images/settings-ui-masked.png)                                                                                                                                                  | **87 Job Small-Badges** ![Sample grid of Gemstone RO job badges displayed in Discord Rich Presence](docs/images/job-badges.png) Maps 89 job classes (Novice through 4th & Expanded jobs) from `Assets/jobs/`. |
 
 ---
 
@@ -52,7 +52,7 @@ flowchart LR
 - **87 Job Badges**: Resolves class aliases (e.g. `ARCHBISHOP`, `WIND HAWK`, `DRAGON KNIGHT`) to uploaded Discord small-image badges and tooltips ([`JobIcons.cs`](GemstoneRoPresence/JobIcons.cs)).
 - **60s Level-Up Moments**: Briefly celebrates Base or Job level-ups (`Just hit Base Lv 276!` / `Job Lv 60!`) in the Discord status line ([`LevelUpTracker.cs`](GemstoneRoPresence/LevelUpTracker.cs)).
 - **Rotating Flavor Hover Text**: Cycles customizable Ragnarok flavor lines on the SG large-image tooltip at a configurable interval ([`FlavorRotation.cs`](GemstoneRoPresence/FlavorRotation.cs)).
-- **Privacy & Buttons**: Toggle `Hide character name` (displays `Gemstone RO` instead of IGN) and `Join Discord` button alongside `Play Gemstone` ([`ActivityComposer.cs`](GemstoneRoPresence/ActivityComposer.cs)).
+- **Privacy & Buttons**: Toggle `Hide character name` (displays `Gemstone RO` instead of IGN) and `Join Discord` button alongside `Play Gemstone`. Paste your invite URL in Settings after logging in at `https://gemstonero.com/?module=referral` ([`ActivityComposer.cs`](GemstoneRoPresence/ActivityComposer.cs), [`SettingsForm.cs`](GemstoneRoPresence/SettingsForm.cs)).
 - **Auto-Watcher & Tray Host**: `--watch` mode silently launches the tray helper when `SyphonPC` starts and exits when the game closes; right-click tray menu opens **Settings** or **Show console** ([`Program.cs`](GemstoneRoPresence/Program.cs), [`TrayHost.cs`](GemstoneRoPresence/TrayHost.cs)).
 
 ---
@@ -77,7 +77,7 @@ dotnet run --project GemstoneRoPresence -- --watch
 
 Runtime files are stored locally in `%LocalAppData%\GemstoneRoPresence\`:
 
-- `settings.json` — live-reloaded preferences (`HideCharacterName`, `LevelUpMoment`, `FlavorText`, `FlavorIntervalMinutes`, `FlavorLines`, `JoinDiscordUrl`, `ShowJoinDiscordButton`)
+- `settings.json` — live-reloaded preferences (`HideCharacterName`, `LevelUpMoment`, `FlavorText`, `FlavorIntervalMinutes`, `FlavorLines`, `JoinDiscordUrl`, `PlayGemstoneUrl`, `ShowJoinDiscordButton`)
 - `last.json` — last valid `CharacterSnapshot`
 - `presence.log` — timestamped OCR & Discord IPC log
 

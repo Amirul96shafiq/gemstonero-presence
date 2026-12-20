@@ -18,6 +18,7 @@ public class PresenceSettingsTests
             Assert.False(store.Current.HideCharacterName);
             Assert.True(store.Current.LevelUpMoment);
             Assert.Equal(PresenceSettings.DefaultJoinUrl, store.Current.JoinDiscordUrl);
+            Assert.Equal("", store.Current.PlayGemstoneUrl);
             Assert.True(store.Current.ShowJoinDiscordButton);
 
             using var document = JsonDocument.Parse(File.ReadAllText(path));
@@ -31,6 +32,7 @@ public class PresenceSettingsTests
             Assert.Equal(7, lines.GetArrayLength());
             Assert.Equal(PresenceSettings.DefaultFlavorLines, lines.EnumerateArray().Select(line => line.GetString()));
             Assert.Equal("https://discord.gg/C8HzjVCVp", root.GetProperty("joinDiscordUrl").GetString());
+            Assert.Equal("", root.GetProperty("playGemstoneUrl").GetString());
             Assert.True(root.GetProperty("showJoinDiscordButton").GetBoolean());
         }
         finally
@@ -77,6 +79,7 @@ public class PresenceSettingsTests
             Assert.Equal(10, store.Current.FlavorIntervalMinutes);
             Assert.Equal(PresenceSettings.DefaultFlavorLines, store.Current.FlavorLines);
             Assert.Equal(PresenceSettings.DefaultJoinUrl, store.Current.JoinDiscordUrl);
+            Assert.Equal("", store.Current.PlayGemstoneUrl);
         }
         finally
         {
@@ -93,6 +96,15 @@ public class PresenceSettingsTests
         Assert.False(settings.FlavorText);
         Assert.Equal(1, settings.FlavorIntervalMinutes);
         Assert.Equal(PresenceSettings.DefaultFlavorLines, settings.FlavorLines);
+    }
+
+    [Fact]
+    public void BlankPlayGemstoneUrlStaysEmpty()
+    {
+        const string json = """{"playGemstoneUrl":"   "}""";
+
+        Assert.True(PresenceSettings.TryParse(json, out var settings, out _));
+        Assert.Equal("", settings.PlayGemstoneUrl);
     }
 
     [Fact]

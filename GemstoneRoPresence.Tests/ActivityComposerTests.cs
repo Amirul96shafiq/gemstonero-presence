@@ -42,6 +42,7 @@ public class ActivityComposerTests
     public void PayloadKeepsTheSessionTimerAndBothButtons()
     {
         var settings = PresenceSettings.CreateDefault();
+        settings.PlayGemstoneUrl = "https://gemstonero.com/i/PLAYER1";
         var first = ActivityComposer.Compose(
             "SyphonPC (Gemstone RO Private Server) 1.0.70",
             Sample(),
@@ -76,10 +77,10 @@ public class ActivityComposerTests
         var buttons = firstActivity.GetProperty("buttons");
         Assert.Equal(2, buttons.GetArrayLength());
         Assert.Equal("Play Gemstone", buttons[0].GetProperty("label").GetString());
-        Assert.Equal("https://gemstonero.com/i/GREY7288", buttons[0].GetProperty("url").GetString());
+        Assert.Equal("https://gemstonero.com/i/PLAYER1", buttons[0].GetProperty("url").GetString());
         Assert.Equal("Join Discord", buttons[1].GetProperty("label").GetString());
         Assert.Equal("https://discord.gg/C8HzjVCVp", buttons[1].GetProperty("url").GetString());
-        Assert.Equal(ActivityComposer.PlayUrl, secondActivity.GetProperty("buttons")[0].GetProperty("url").GetString());
+        Assert.Equal("https://gemstonero.com/i/PLAYER1", secondActivity.GetProperty("buttons")[0].GetProperty("url").GetString());
     }
 
     [Theory]
@@ -111,6 +112,7 @@ public class ActivityComposerTests
     public void JoinButtonCanBeOmittedWhileTheTimerStays()
     {
         var settings = PresenceSettings.CreateDefault();
+        settings.PlayGemstoneUrl = "https://gemstonero.com/i/PLAYER1";
         settings.ShowJoinDiscordButton = false;
         var activity = ActivityComposer.Compose(
             "SyphonPC (Gemstone RO Private Server)",
@@ -122,7 +124,7 @@ public class ActivityComposerTests
         Assert.Equal(Session.ToUnixTimeSeconds(), activity.StartedAtUnix);
         Assert.Single(activity.Buttons);
         Assert.Equal(ActivityComposer.PlayLabel, activity.Buttons[0].Label);
-        Assert.Equal(ActivityComposer.PlayUrl, activity.Buttons[0].Url);
+        Assert.Equal("https://gemstonero.com/i/PLAYER1", activity.Buttons[0].Url);
 
         using var document = JsonDocument.Parse(DiscordPresence.BuildSetActivityJson(activity, 7, "nonce"));
         var payload = Activity(document);
@@ -136,6 +138,7 @@ public class ActivityComposerTests
     public void ABadJoinUrlDropsTheSecondButton()
     {
         var settings = PresenceSettings.CreateDefault();
+        settings.PlayGemstoneUrl = "https://gemstonero.com/i/PLAYER1";
         settings.JoinDiscordUrl = "discord.gg/not-a-url";
         var activity = ActivityComposer.Compose(
             "SyphonPC (Gemstone RO Private Server)",
@@ -145,7 +148,51 @@ public class ActivityComposerTests
             levelUpMessage: null);
 
         var button = Assert.Single(activity.Buttons);
-        Assert.Equal("https://gemstonero.com/i/GREY7288", button.Url);
+        Assert.Equal("https://gemstonero.com/i/PLAYER1", button.Url);
+    }
+
+    [Fact]
+    public void CustomPlayUrlIsSentOnTheFirstButton()
+    {
+        var settings = PresenceSettings.CreateDefault();
+        settings.PlayGemstoneUrl = "https://gemstonero.com/i/CUSTOM99";
+        var activity = ActivityComposer.Compose(
+            "SyphonPC (Gemstone RO Private Server)",
+            Sample(),
+            settings,
+            Session,
+            levelUpMessage: null);
+
+        Assert.Equal(2, activity.Buttons.Count);
+        Assert.Equal(ActivityComposer.PlayLabel, activity.Buttons[0].Label);
+        Assert.Equal("https://gemstonero.com/i/CUSTOM99", activity.Buttons[0].Url);
+    }
+
+    [Fact]
+    public void MissingOrBadPlayUrlOmitsThePlayButton()
+    {
+        var settings = PresenceSettings.CreateDefault();
+        var missing = ActivityComposer.Compose(
+            "SyphonPC (Gemstone RO Private Server)",
+            Sample(),
+            settings,
+            Session,
+            levelUpMessage: null);
+
+        var joinOnly = Assert.Single(missing.Buttons);
+        Assert.Equal(ActivityComposer.JoinLabel, joinOnly.Label);
+
+        settings.PlayGemstoneUrl = "gemstonero.com/i/not-a-url";
+        var invalid = ActivityComposer.Compose(
+            "SyphonPC (Gemstone RO Private Server)",
+            Sample(),
+            settings,
+            Session,
+            levelUpMessage: null);
+
+        var remaining = Assert.Single(invalid.Buttons);
+        Assert.Equal(ActivityComposer.JoinLabel, remaining.Label);
+        Assert.Equal(PresenceSettings.DefaultJoinUrl, remaining.Url);
     }
 
     [Theory]
@@ -230,7 +277,7 @@ public class ActivityComposerTests
             "Looking for a party.",
             "dragonknight",
             new string('b', 150),
-            [new ActivityButton(ActivityComposer.PlayLabel, ActivityComposer.PlayUrl)]);
+            [new ActivityButton(ActivityComposer.PlayLabel, "https://gemstonero.com/i/PLAYER1")]);
 
         using var document = JsonDocument.Parse(DiscordPresence.BuildActivityJson(activity));
         Assert.Equal(new string('b', 128), document.RootElement.GetProperty("assets").GetProperty("small_text").GetString());

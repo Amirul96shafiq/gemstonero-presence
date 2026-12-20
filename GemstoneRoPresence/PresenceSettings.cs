@@ -6,6 +6,10 @@ public sealed class PresenceSettings
 {
     public const string DefaultJoinUrl = "https://discord.gg/C8HzjVCVp";
 
+    public const string PlayUrlPlaceholder = "https://gemstonero.com/i/YOURCODE";
+
+    public const string ReferralPageUrl = "https://gemstonero.com/?module=referral";
+
     public static IReadOnlyList<string> DefaultFlavorLines { get; } =
     [
         "Murdering Poring like no tomorrow.",
@@ -29,6 +33,8 @@ public sealed class PresenceSettings
 
     public string JoinDiscordUrl { get; set; } = DefaultJoinUrl;
 
+    public string PlayGemstoneUrl { get; set; } = "";
+
     public bool ShowJoinDiscordButton { get; set; } = true;
 
     public static PresenceSettings CreateDefault() => new();
@@ -38,6 +44,7 @@ public sealed class PresenceSettings
         FlavorIntervalMinutes = Math.Max(1, FlavorIntervalMinutes);
         FlavorLines ??= new(DefaultFlavorLines);
         JoinDiscordUrl ??= DefaultJoinUrl;
+        PlayGemstoneUrl = string.IsNullOrWhiteSpace(PlayGemstoneUrl) ? "" : PlayGemstoneUrl.Trim();
     }
 
     public static bool TryParse(string json, out PresenceSettings settings, out string? problem)

@@ -1,3 +1,4 @@
+using System.Diagnostics;
 using System.Drawing;
 using System.Drawing.Drawing2D;
 using System.Drawing.Text;
@@ -19,9 +20,11 @@ public sealed class SettingsForm : Form
     readonly ParchmentOptionRow _hideNameRow;
     readonly ParchmentOptionRow _levelUpRow;
     readonly ParchmentOptionRow _joinRow;
+    readonly ParchmentUrlRow _playUrlRow;
     readonly ParchmentOptionRow _flavorRow;
     readonly ParchmentIntervalRow _intervalRow;
     readonly int _initialIntervalMinutes;
+    readonly string _initialPlayUrl;
     readonly SyphonPillButton _cancelButton;
     readonly SyphonPillButton _saveButton;
     readonly SyphonCloseButton _closeButton;
@@ -79,12 +82,26 @@ public sealed class SettingsForm : Form
         {
             TabIndex = 2,
         };
+        _initialPlayUrl = string.IsNullOrWhiteSpace(current.PlayGemstoneUrl)
+            ? ""
+            : current.PlayGemstoneUrl.Trim();
+        _playUrlRow = new ParchmentUrlRow(
+            "Play Gemstone invite",
+            "Log in and go to ",
+            PresenceSettings.ReferralPageUrl,
+            " to copy the link.",
+            _initialPlayUrl,
+            PresenceSettings.PlayUrlPlaceholder)
+        {
+            TabIndex = 3,
+        };
+        _playUrlRow.ErrorChanged += (_, _) => ApplyLayout();
         _flavorRow = new ParchmentOptionRow(
             "Flavor text",
             "Show a rotating line when someone hovers over the SG logo in Discord.",
             current.FlavorText)
         {
-            TabIndex = 3,
+            TabIndex = 4,
         };
         _initialIntervalMinutes = Math.Max(1, current.FlavorIntervalMinutes);
         _intervalRow = new ParchmentIntervalRow(
@@ -93,25 +110,25 @@ public sealed class SettingsForm : Form
             _initialIntervalMinutes)
         {
             Enabled = current.FlavorText,
-            TabIndex = 4,
+            TabIndex = 5,
         };
         _flavorRow.CheckedChanged += (_, _) => _intervalRow.Enabled = FlavorText;
 
         _cancelButton = new SyphonPillButton("Cancel", SyphonButtonVariant.Secondary)
         {
             DialogResult = DialogResult.Cancel,
-            TabIndex = 5,
+            TabIndex = 6,
         };
         _saveButton = new SyphonPillButton("Save", SyphonButtonVariant.Primary)
         {
-            TabIndex = 6,
+            TabIndex = 7,
         };
         _saveButton.Click += (_, _) => CommitSave();
 
         _closeButton = new SyphonCloseButton
         {
             DialogResult = DialogResult.Cancel,
-            TabIndex = 8,
+            TabIndex = 9,
             TabStop = false,
             AccessibleName = "Close",
         };
@@ -125,6 +142,7 @@ public sealed class SettingsForm : Form
         Controls.Add(_hideNameRow);
         Controls.Add(_levelUpRow);
         Controls.Add(_joinRow);
+        Controls.Add(_playUrlRow);
         Controls.Add(_flavorRow);
         Controls.Add(_intervalRow);
         Controls.Add(_cancelButton);
@@ -154,6 +172,12 @@ public sealed class SettingsForm : Form
     {
         get => _joinRow.Checked;
         set => _joinRow.Checked = value;
+    }
+
+    public string PlayGemstoneUrl
+    {
+        get => _playUrlRow.Url;
+        set => _playUrlRow.Url = value;
     }
 
     public bool FlavorText
@@ -253,6 +277,11 @@ public sealed class SettingsForm : Form
 
     void CommitSave()
     {
+        if (!_playUrlRow.TryValidate(out var playUrl))
+        {
+            return;
+        }
+
         var source = _latest();
         var interval = FlavorIntervalMinutes;
         Saved = new PresenceSettings
@@ -263,6 +292,9 @@ public sealed class SettingsForm : Form
             FlavorIntervalMinutes = interval == _initialIntervalMinutes ? source.FlavorIntervalMinutes : interval,
             FlavorLines = new(source.FlavorLines),
             JoinDiscordUrl = source.JoinDiscordUrl,
+            PlayGemstoneUrl = string.Equals(playUrl, _initialPlayUrl, StringComparison.Ordinal)
+                ? source.PlayGemstoneUrl
+                : playUrl,
             ShowJoinDiscordButton = _joinRow.Checked,
         };
         DialogResult = DialogResult.OK;
@@ -347,14 +379,24 @@ public sealed class SettingsForm : Form
 
         var cursorY = (int)_dividerY + SyphonTheme.ScaleInt(14, dpi);
         var rowGap = SyphonTheme.ScaleInt(10, dpi);
-        ParchmentOptionRow[] rows = [_hideNameRow, _levelUpRow, _joinRow, _flavorRow];
-        foreach (var row in rows)
+        ParchmentOptionRow[] leadingRows = [_hideNameRow, _levelUpRow, _joinRow];
+        foreach (var row in leadingRows)
         {
             row.UpdateDpiMetrics(dpi);
             var rowHeight = row.MeasurePreferredHeight(contentWidth);
             row.Bounds = new Rectangle(padX, cursorY, contentWidth, rowHeight);
             cursorY += rowHeight + rowGap;
         }
+
+        _playUrlRow.UpdateDpiMetrics(dpi);
+        var playUrlHeight = _playUrlRow.MeasurePreferredHeight(contentWidth);
+        _playUrlRow.Bounds = new Rectangle(padX, cursorY, contentWidth, playUrlHeight);
+        cursorY += playUrlHeight + rowGap;
+
+        _flavorRow.UpdateDpiMetrics(dpi);
+        var flavorHeight = _flavorRow.MeasurePreferredHeight(contentWidth);
+        _flavorRow.Bounds = new Rectangle(padX, cursorY, contentWidth, flavorHeight);
+        cursorY += flavorHeight + rowGap;
 
         _intervalRow.UpdateDpiMetrics(dpi);
         var intervalHeight = _intervalRow.MeasurePreferredHeight(contentWidth);
@@ -704,6 +746,486 @@ sealed class ParchmentOptionRow : Control
         using (var thumbPen = new Pen(thumbBorder, Math.Max(1f, SyphonTheme.Scale(1f, dpi))))
         {
             graphics.DrawEllipse(thumbPen, thumbRect);
+        }
+    }
+}
+
+sealed class ParchmentUrlRow : Control
+{
+    const string InvalidUrlMessage = "Enter a full http or https link.";
+
+    readonly string _title;
+    readonly string _descriptionPrefix;
+    readonly string _descriptionLink;
+    readonly string _descriptionSuffix;
+    readonly string _description;
+    readonly TextBox _urlBox;
+    Font _titleFont;
+    Font _descriptionFont;
+    Font _linkFont;
+    Font _urlFont;
+    Font _errorFont;
+    string? _error;
+    bool _hovered;
+    bool _linkHovered;
+    int _dpi = 96;
+    Rectangle _wellBounds;
+    Rectangle _linkBounds;
+
+    public ParchmentUrlRow(
+        string title,
+        string descriptionPrefix,
+        string descriptionLink,
+        string descriptionSuffix,
+        string initialUrl,
+        string placeholder)
+    {
+        _title = title;
+        _descriptionPrefix = descriptionPrefix;
+        _descriptionLink = descriptionLink;
+        _descriptionSuffix = descriptionSuffix;
+        _description = descriptionPrefix + descriptionLink + descriptionSuffix;
+
+        SetStyle(
+            ControlStyles.AllPaintingInWmPaint
+            | ControlStyles.UserPaint
+            | ControlStyles.OptimizedDoubleBuffer
+            | ControlStyles.ResizeRedraw
+            | ControlStyles.Selectable
+            | ControlStyles.SupportsTransparentBackColor,
+            true);
+
+        BackColor = Color.Transparent;
+        TabStop = false;
+        AccessibleName = "Play Gemstone invite URL";
+        AccessibleDescription = _description;
+        AccessibleRole = AccessibleRole.Text;
+
+        _titleFont = SyphonTheme.CreateSerifFont(10.5f, FontStyle.Bold);
+        _descriptionFont = SyphonTheme.CreateUiFont(8.75f, FontStyle.Regular);
+        _linkFont = SyphonTheme.CreateUiFont(8.75f, FontStyle.Underline);
+        _urlFont = SyphonTheme.CreateUiFont(9f, FontStyle.Regular);
+        _errorFont = SyphonTheme.CreateUiFont(8.25f, FontStyle.Regular);
+
+        _urlBox = new TextBox
+        {
+            BorderStyle = BorderStyle.None,
+            BackColor = SyphonTheme.ParchmentHi,
+            ForeColor = SyphonTheme.Ink,
+            Font = _urlFont,
+            MaxLength = ActivityComposer.MaxButtonUrlLength,
+            PlaceholderText = placeholder,
+            Text = initialUrl,
+            TabStop = true,
+            AccessibleName = "Play Gemstone invite URL",
+            AccessibleDescription = _description,
+        };
+        _urlBox.TextChanged += (_, _) => ClearError();
+        _urlBox.GotFocus += (_, _) => Invalidate();
+        _urlBox.LostFocus += (_, _) => Invalidate();
+        _urlBox.MouseEnter += (_, _) =>
+        {
+            _hovered = true;
+            Invalidate();
+        };
+        _urlBox.MouseLeave += (_, _) =>
+        {
+            if (!ClientRectangle.Contains(PointToClient(MousePosition)))
+            {
+                _hovered = false;
+                Invalidate();
+            }
+        };
+        Controls.Add(_urlBox);
+    }
+
+    public event EventHandler? ErrorChanged;
+
+    public string Url
+    {
+        get => _urlBox.Text;
+        set => _urlBox.Text = value ?? "";
+    }
+
+    public void UpdateDpiMetrics(int dpi)
+    {
+        _dpi = Math.Max(96, dpi);
+        LayoutUrlBox();
+    }
+
+    public int MeasurePreferredHeight(int width)
+    {
+        var padX = SyphonTheme.ScaleInt(14, _dpi);
+        var padY = SyphonTheme.ScaleInt(11, _dpi);
+        var textGap = SyphonTheme.ScaleInt(3, _dpi);
+        var wellGap = SyphonTheme.ScaleInt(8, _dpi);
+        var wellHeight = SyphonTheme.ScaleInt(28, _dpi);
+        var textWidth = Math.Max(80, width - padX * 2);
+
+        var titleSize = TextRenderer.MeasureText(
+            _title,
+            _titleFont,
+            new Size(textWidth, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+        var descriptionHeight = MeasureDescriptionHeight(textWidth);
+
+        var height = padY * 2 + titleSize.Height + textGap + descriptionHeight + wellGap + wellHeight;
+        if (!string.IsNullOrEmpty(_error))
+        {
+            var errorSize = TextRenderer.MeasureText(
+                _error,
+                _errorFont,
+                new Size(textWidth, int.MaxValue),
+                TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+            height += SyphonTheme.ScaleInt(6, _dpi) + errorSize.Height;
+        }
+
+        return height;
+    }
+
+    public bool TryValidate(out string url)
+    {
+        url = _urlBox.Text.Trim();
+        if (url.Length == 0 || ActivityComposer.IsButtonUrl(url))
+        {
+            ClearError();
+            return true;
+        }
+
+        ShowError(InvalidUrlMessage);
+        _urlBox.Focus();
+        return false;
+    }
+
+    protected override void OnResize(EventArgs e)
+    {
+        base.OnResize(e);
+        LayoutUrlBox();
+    }
+
+    protected override void OnMouseEnter(EventArgs e)
+    {
+        base.OnMouseEnter(e);
+        _hovered = true;
+        Invalidate();
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        if (!ClientRectangle.Contains(PointToClient(MousePosition)))
+        {
+            _hovered = false;
+            _linkHovered = false;
+            Cursor = Cursors.Default;
+            Invalidate();
+        }
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        var overLink = _linkBounds.Contains(e.Location);
+        if (_linkHovered != overLink)
+        {
+            _linkHovered = overLink;
+            Invalidate();
+        }
+
+        Cursor = overLink ? Cursors.Hand : Cursors.Default;
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (e.Button != MouseButtons.Left)
+        {
+            return;
+        }
+
+        if (_linkBounds.Contains(e.Location))
+        {
+            OpenReferralPage();
+            return;
+        }
+
+        _urlBox.Focus();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var graphics = e.Graphics;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+
+        var dpi = Math.Max(96, DeviceDpi);
+        _dpi = dpi;
+        LayoutUrlBox();
+
+        var margin = SyphonTheme.Scale(1.5f, dpi);
+        var cardRect = new RectangleF(
+            margin,
+            margin,
+            Width - margin * 2f - 1f,
+            Height - margin * 2f - 1f);
+        var radius = SyphonTheme.Scale(10f, dpi);
+
+        var topFill = _hovered ? SyphonTheme.CardHover : SyphonTheme.CardSurface;
+        var bottomFill = _hovered ? SyphonTheme.ParchmentHi : Color.FromArgb(0xF9, 0xEE, 0xD6);
+
+        using (var cardPath = SyphonTheme.CreateRoundedRectPath(cardRect, radius))
+        {
+            using (var fillBrush = new LinearGradientBrush(cardRect, topFill, bottomFill, LinearGradientMode.Vertical))
+            {
+                graphics.FillPath(fillBrush, cardPath);
+            }
+
+            var borderColor = _hovered || _urlBox.Focused ? SyphonTheme.CardBorderHover : SyphonTheme.CardBorder;
+            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(1.15f, dpi))))
+            {
+                graphics.DrawPath(borderPen, cardPath);
+            }
+        }
+
+        if (_urlBox.Focused && ShowFocusCues)
+        {
+            SyphonTheme.DrawFocusRing(graphics, cardRect, radius, dpi);
+        }
+
+        var padX = SyphonTheme.ScaleInt(14, dpi);
+        var padY = SyphonTheme.ScaleInt(11, dpi);
+        var textGap = SyphonTheme.ScaleInt(3, dpi);
+        var textWidth = Math.Max(60, Width - padX * 2);
+        var titleRect = new Rectangle(padX, padY, textWidth, Height - padY * 2);
+        var titleFlags = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding;
+        var titleSize = TextRenderer.MeasureText(graphics, _title, _titleFont, titleRect.Size, titleFlags);
+        var titleColor = _hovered ? SyphonTheme.Royal : SyphonTheme.Ink;
+        TextRenderer.DrawText(graphics, _title, _titleFont, titleRect, titleColor, titleFlags);
+
+        var descriptionRect = new Rectangle(
+            padX,
+            padY + titleSize.Height + textGap,
+            textWidth,
+            Math.Max(1, Height - padY * 2 - titleSize.Height - textGap));
+        DrawDescription(graphics, descriptionRect);
+
+        DrawUrlWell(graphics, dpi);
+
+        if (!string.IsNullOrEmpty(_error))
+        {
+            var errorRect = new Rectangle(
+                padX,
+                _wellBounds.Bottom + SyphonTheme.ScaleInt(6, dpi),
+                textWidth,
+                Math.Max(1, Height - padY - (_wellBounds.Bottom + SyphonTheme.ScaleInt(6, dpi))));
+            TextRenderer.DrawText(
+                graphics,
+                _error,
+                _errorFont,
+                errorRect,
+                SyphonTheme.GoldBrown,
+                titleFlags);
+        }
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _titleFont.Dispose();
+            _descriptionFont.Dispose();
+            _linkFont.Dispose();
+            _urlFont.Dispose();
+            _errorFont.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    void ShowError(string message)
+    {
+        if (string.Equals(_error, message, StringComparison.Ordinal))
+        {
+            Invalidate();
+            return;
+        }
+
+        _error = message;
+        Invalidate();
+        ErrorChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    void ClearError()
+    {
+        if (_error is null)
+        {
+            return;
+        }
+
+        _error = null;
+        Invalidate();
+        ErrorChanged?.Invoke(this, EventArgs.Empty);
+    }
+
+    void LayoutUrlBox()
+    {
+        UpdateWellBounds();
+        var insetX = SyphonTheme.ScaleInt(8, _dpi);
+        var insetY = SyphonTheme.ScaleInt(5, _dpi);
+        _urlBox.Bounds = new Rectangle(
+            _wellBounds.X + insetX,
+            _wellBounds.Y + insetY,
+            Math.Max(1, _wellBounds.Width - insetX * 2),
+            Math.Max(1, _wellBounds.Height - insetY * 2));
+    }
+
+    void UpdateWellBounds()
+    {
+        var padX = SyphonTheme.ScaleInt(14, _dpi);
+        var padY = SyphonTheme.ScaleInt(11, _dpi);
+        var textGap = SyphonTheme.ScaleInt(3, _dpi);
+        var wellGap = SyphonTheme.ScaleInt(8, _dpi);
+        var wellHeight = SyphonTheme.ScaleInt(28, _dpi);
+        var textWidth = Math.Max(60, Width - padX * 2);
+
+        var titleSize = TextRenderer.MeasureText(
+            _title,
+            _titleFont,
+            new Size(textWidth, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+        var descriptionHeight = MeasureDescriptionHeight(textWidth);
+
+        var wellTop = padY + titleSize.Height + textGap + descriptionHeight + wellGap;
+        _wellBounds = new Rectangle(padX, wellTop, textWidth, wellHeight);
+    }
+
+    int MeasureDescriptionHeight(int textWidth) =>
+        LayoutDescription(new Rectangle(0, 0, textWidth, int.MaxValue), graphics: null).Height;
+
+    void DrawDescription(Graphics graphics, Rectangle bounds) =>
+        LayoutDescription(bounds, graphics);
+
+    Rectangle LayoutDescription(Rectangle bounds, Graphics? graphics)
+    {
+        var flags = TextFormatFlags.NoPadding | TextFormatFlags.NoPrefix;
+        var lineHeight = Math.Max(
+            TextRenderer.MeasureText("Ag", _descriptionFont, Size.Empty, flags).Height,
+            TextRenderer.MeasureText("Ag", _linkFont, Size.Empty, flags).Height);
+        var x = bounds.X;
+        var y = bounds.Y;
+        _linkBounds = Rectangle.Empty;
+
+        void Place(string text, Font font, Color color, bool link)
+        {
+            if (string.IsNullOrEmpty(text))
+            {
+                return;
+            }
+
+            var size = TextRenderer.MeasureText(text, font, Size.Empty, flags);
+            if (x > bounds.X && x + size.Width > bounds.Right)
+            {
+                x = bounds.X;
+                y += lineHeight;
+            }
+
+            if (graphics is not null)
+            {
+                TextRenderer.DrawText(graphics, text, font, new Point(x, y), color, flags);
+            }
+
+            if (link)
+            {
+                _linkBounds = new Rectangle(x, y, size.Width, size.Height);
+            }
+
+            x += size.Width;
+        }
+
+        Place(_descriptionPrefix, _descriptionFont, SyphonTheme.InkMuted, link: false);
+        Place(
+            _descriptionLink,
+            _linkFont,
+            _linkHovered ? SyphonTheme.RoyalHover : SyphonTheme.Royal,
+            link: true);
+
+        foreach (var part in SplitKeepingSpaces(_descriptionSuffix))
+        {
+            Place(part, _descriptionFont, SyphonTheme.InkMuted, link: false);
+        }
+
+        return new Rectangle(bounds.X, bounds.Y, bounds.Width, Math.Max(lineHeight, y + lineHeight - bounds.Y));
+    }
+
+    static IEnumerable<string> SplitKeepingSpaces(string text)
+    {
+        if (string.IsNullOrEmpty(text))
+        {
+            yield break;
+        }
+
+        var start = 0;
+        for (var i = 0; i < text.Length; i++)
+        {
+            if (text[i] != ' ')
+            {
+                continue;
+            }
+
+            if (i > start)
+            {
+                yield return text[start..i];
+            }
+
+            yield return " ";
+            start = i + 1;
+        }
+
+        if (start < text.Length)
+        {
+            yield return text[start..];
+        }
+    }
+
+    void OpenReferralPage()
+    {
+        try
+        {
+            Process.Start(new ProcessStartInfo
+            {
+                FileName = _descriptionLink,
+                UseShellExecute = true,
+            });
+        }
+        catch (Exception)
+        {
+            // Opening a browser is optional. The URL is still visible to copy.
+        }
+    }
+
+    void DrawUrlWell(Graphics graphics, int dpi)
+    {
+        var rect = new RectangleF(
+            _wellBounds.X + 0.5f,
+            _wellBounds.Y + 0.5f,
+            _wellBounds.Width - 1.5f,
+            _wellBounds.Height - 1.5f);
+        var radius = SyphonTheme.Scale(7f, dpi);
+        var focused = _urlBox.Focused || !string.IsNullOrEmpty(_error);
+
+        using (var path = SyphonTheme.CreateRoundedRectPath(rect, radius))
+        {
+            using (var fillBrush = new SolidBrush(SyphonTheme.ParchmentHi))
+            {
+                graphics.FillPath(fillBrush, path);
+            }
+
+            var borderColor = focused ? SyphonTheme.WellFrame : SyphonTheme.GoldLine;
+            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(1.2f, dpi))))
+            {
+                graphics.DrawPath(borderPen, path);
+            }
         }
     }
 }
