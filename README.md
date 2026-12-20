@@ -10,6 +10,16 @@ Lightweight, **read-only** Windows tray helper that reads your character's Basic
 
 ---
 
+## Note
+
+OCR works only with the **Legacy UI theme**, and only while **Basic Info** is **expanded**.
+
+- Expanded: the title bar says `Basic Info`, the name and job are on the next line, and `BASE LV` / `JOB LV` are visible under the level circles.
+- Collapsed: the title bar shows the character name, and those labels are hidden. The helper cannot read this layout.
+- Keep the window in the top-left corner. The helper captures only that region.
+
+---
+
 ## Showcase
 
 |                                                                                                                                                                                                                                                                                                                      |                                                                                                                                                                                                               |
