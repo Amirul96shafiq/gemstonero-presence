@@ -29,5 +29,24 @@ if ($LASTEXITCODE -ne 0) {
     exit $LASTEXITCODE
 }
 
-Compress-Archive -Path (Join-Path $publishDirectory '*') -DestinationPath $zipPath
+$zipCreated = $false
+for ($attempt = 1; $attempt -le 5; $attempt++) {
+    try {
+        Compress-Archive -Path (Join-Path $publishDirectory '*') -DestinationPath $zipPath -ErrorAction Stop
+        $zipCreated = $true
+        break
+    }
+    catch {
+        if ($attempt -eq 5) {
+            throw
+        }
+
+        Start-Sleep -Seconds 2
+    }
+}
+
+if (-not $zipCreated) {
+    throw "Failed to create $zipPath"
+}
+
 Write-Output "Published $zipPath"
