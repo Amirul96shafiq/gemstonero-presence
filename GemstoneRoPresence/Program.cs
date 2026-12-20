@@ -48,6 +48,7 @@ public static class Program
 
         if (!ownsMutex)
         {
+            EnsureWatcher();
             MessageBox.Show(
                 "Gemstone Discord Presence is already running.",
                 GameVersion.Title,
@@ -58,6 +59,7 @@ public static class Program
 
         try
         {
+            EnsureWatcher();
             Run(args.Any(arg => string.Equals(arg, "--debug", StringComparison.OrdinalIgnoreCase)));
             return 0;
         }
@@ -462,6 +464,41 @@ public static class Program
         mutex.ReleaseMutex();
         mutex.Dispose();
         return false;
+    }
+
+    static bool WatchIsRunning()
+    {
+        if (!TryOwnMutex(WatchMutexName, out var mutex))
+        {
+            return true;
+        }
+
+        mutex.ReleaseMutex();
+        mutex.Dispose();
+        return false;
+    }
+
+    static void EnsureWatcher()
+    {
+        if (WatchIsRunning())
+        {
+            return;
+        }
+
+        var exe = Environment.ProcessPath;
+        if (string.IsNullOrWhiteSpace(exe))
+        {
+            return;
+        }
+
+        Process.Start(new ProcessStartInfo
+        {
+            FileName = exe,
+            Arguments = "--watch",
+            WorkingDirectory = Path.GetDirectoryName(exe) ?? AppContext.BaseDirectory,
+            UseShellExecute = true,
+            WindowStyle = ProcessWindowStyle.Hidden,
+        });
     }
 
     static void StartHelper()
