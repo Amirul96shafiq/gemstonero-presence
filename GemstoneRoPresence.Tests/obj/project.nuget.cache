@@ -1,8 +1,8 @@
 {
   "version": 2,
-  "dgSpecHash": "E6RwXe0m1+E=",
+  "dgSpecHash": "M5hfjctUjcw=",
   "success": true,
-  "projectFilePath": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj",
+  "projectFilePath": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj",
   "expectedPackageFiles": [
     "C:\\Users\\PC CUSTOM\\.nuget\\packages\\microsoft.codecoverage\\17.12.0\\microsoft.codecoverage.17.12.0.nupkg.sha512",
     "C:\\Users\\PC CUSTOM\\.nuget\\packages\\microsoft.net.test.sdk\\17.12.0\\microsoft.net.test.sdk.17.12.0.nupkg.sha512",

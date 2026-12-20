@@ -890,14 +890,14 @@
   "project": {
     "version": "1.0.0",
     "restore": {
-      "projectUniqueName": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj",
+      "projectUniqueName": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj",
       "projectName": "GemstoneRoPresence.Tests",
-      "projectPath": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj",
+      "projectPath": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\GemstoneRoPresence.Tests.csproj",
       "packagesPath": "C:\\Users\\PC CUSTOM\\.nuget\\packages\\",
-      "outputPath": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\obj\\",
+      "outputPath": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence.Tests\\obj\\",
       "projectStyle": "PackageReference",
       "configFilePaths": [
-        "G:\\projects\\gemstonero-screen-info-capture\\NuGet.Config",
+        "g:\\projects\\gemstonero-screen-info-capture\\NuGet.Config",
         "C:\\Users\\PC CUSTOM\\AppData\\Roaming\\NuGet\\NuGet.Config"
       ],
       "originalTargetFrameworks": [
@@ -912,8 +912,8 @@
         "net8.0-windows10.0.22000": {
           "targetAlias": "net8.0-windows10.0.22000.0",
           "projectReferences": {
-            "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj": {
-              "projectPath": "G:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj"
+            "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj": {
+              "projectPath": "g:\\projects\\gemstonero-screen-info-capture\\GemstoneRoPresence\\GemstoneRoPresence.csproj"
             }
           }
         }
