@@ -5,7 +5,7 @@ namespace GemstoneRoPresence;
 
 public static class GameVersion
 {
-    public const string Title = "SyphonPC (Gemstone)";
+    public const string Title = "SyphonPC (Gemstone RO Private Server)";
 
     static readonly byte[] Marker = "SyphonGo-PC/pc-"u8.ToArray();
 

@@ -14,7 +14,7 @@ public class ActivityComposerTests
         var settings = PresenceSettings.CreateDefault();
         settings.HideCharacterName = true;
         var hidden = ActivityComposer.Compose(
-            "SyphonPC (Gemstone)",
+            "SyphonPC (Gemstone RO Private Server)",
             Sample(),
             settings,
             Session,
@@ -28,7 +28,7 @@ public class ActivityComposerTests
 
         settings.HideCharacterName = false;
         var shown = ActivityComposer.Compose(
-            "SyphonPC (Gemstone)",
+            "SyphonPC (Gemstone RO Private Server)",
             Sample(),
             settings,
             Session,
@@ -43,14 +43,14 @@ public class ActivityComposerTests
     {
         var settings = PresenceSettings.CreateDefault();
         var first = ActivityComposer.Compose(
-            "SyphonPC (Gemstone) 1.0.70",
+            "SyphonPC (Gemstone RO Private Server) 1.0.70",
             Sample(),
             settings,
             Session,
             levelUpMessage: null,
             flavorLine: "  Hunting MVP cards.  ");
         var second = ActivityComposer.Compose(
-            "SyphonPC (Gemstone) 1.0.70",
+            "SyphonPC (Gemstone RO Private Server) 1.0.70",
             Sample() with { BaseLevel = 276 },
             settings,
             Session,
@@ -113,7 +113,7 @@ public class ActivityComposerTests
         var settings = PresenceSettings.CreateDefault();
         settings.ShowJoinDiscordButton = false;
         var activity = ActivityComposer.Compose(
-            "SyphonPC (Gemstone)",
+            "SyphonPC (Gemstone RO Private Server)",
             Sample(),
             settings,
             Session,
@@ -138,7 +138,7 @@ public class ActivityComposerTests
         var settings = PresenceSettings.CreateDefault();
         settings.JoinDiscordUrl = "discord.gg/not-a-url";
         var activity = ActivityComposer.Compose(
-            "SyphonPC (Gemstone)",
+            "SyphonPC (Gemstone RO Private Server)",
             Sample(),
             settings,
             Session,

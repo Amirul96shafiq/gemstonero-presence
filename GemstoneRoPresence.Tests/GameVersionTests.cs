@@ -20,12 +20,12 @@ public class GameVersionTests
         var content = Encoding.ASCII.GetBytes("SyphonPC 1.0.69 only");
 
         Assert.Null(GameVersion.Read(content));
-        Assert.Equal("SyphonPC (Gemstone)", GameVersion.PresenceName(null));
+        Assert.Equal("SyphonPC (Gemstone RO Private Server)", GameVersion.PresenceName(null));
     }
 
     [Fact]
     public void PresenceNameIncludesTheDetectedVersion()
     {
-        Assert.Equal("SyphonPC (Gemstone) 1.0.70", GameVersion.PresenceName("1.0.70"));
+        Assert.Equal("SyphonPC (Gemstone RO Private Server) 1.0.70", GameVersion.PresenceName("1.0.70"));
     }
 }

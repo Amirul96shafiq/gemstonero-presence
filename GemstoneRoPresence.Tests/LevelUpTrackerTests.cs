@@ -27,7 +27,7 @@ public class LevelUpTrackerTests
 
         var settings = PresenceSettings.CreateDefault();
         var during = ActivityComposer.Compose(
-            "SyphonPC (Gemstone)",
+            "SyphonPC (Gemstone RO Private Server)",
             Snap("Paul Greyrat", 276, 60),
             settings,
             session,
@@ -40,7 +40,7 @@ public class LevelUpTrackerTests
         Assert.Null(tracker.Message);
 
         var restored = ActivityComposer.Compose(
-            "SyphonPC (Gemstone)",
+            "SyphonPC (Gemstone RO Private Server)",
             Snap("Paul Greyrat", 276, 60),
             settings,
             session,
