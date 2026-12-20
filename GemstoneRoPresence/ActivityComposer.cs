@@ -9,6 +9,8 @@ public sealed record ActivityPresentation(
     long? StartedAtUnix,
     string? LargeImage,
     string? LargeText,
+    string? SmallImage,
+    string? SmallText,
     IReadOnlyList<ActivityButton> Buttons);
 
 public static class ActivityComposer
@@ -35,6 +37,14 @@ public static class ActivityComposer
         var largeText = settings.FlavorText && !string.IsNullOrWhiteSpace(flavorLine)
             ? flavorLine.Trim()
             : null;
+        string? smallImage = null;
+        string? smallText = null;
+        if (JobIcons.TryGetUploadedBadge(snapshot.Job, out var jobKey, out var jobName))
+        {
+            smallImage = jobKey;
+            smallText = jobName;
+        }
+
         var buttons = new List<ActivityButton>
         {
             new(PlayLabel, PlayUrl),
@@ -51,6 +61,8 @@ public static class ActivityComposer
             sessionStarted.ToUnixTimeSeconds(),
             LargeImageKey,
             largeText,
+            smallImage,
+            smallText,
             buttons);
     }
 

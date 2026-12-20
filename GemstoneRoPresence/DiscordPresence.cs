@@ -155,6 +155,15 @@ public sealed class DiscordPresence : IDisposable
                 assets["large_text"] = TrimField(activity.LargeText);
             }
 
+            if (!string.IsNullOrWhiteSpace(activity.SmallImage))
+            {
+                assets["small_image"] = activity.SmallImage;
+                if (!string.IsNullOrWhiteSpace(activity.SmallText))
+                {
+                    assets["small_text"] = TrimField(activity.SmallText);
+                }
+            }
+
             node["assets"] = assets;
         }
 

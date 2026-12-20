@@ -148,6 +148,94 @@ public class ActivityComposerTests
         Assert.Equal("https://gemstonero.com/i/GREY7288", button.Url);
     }
 
+    [Theory]
+    [InlineData("WINDHAWK", "windhawk", "Windhawk")]
+    [InlineData("DRAGON KNIGHT", "dragonknight", "Dragon Knight")]
+    public void UploadedJobSendsTheSmallImageAndJobName(string job, string assetKey, string displayName)
+    {
+        JobIcons.MarkUploaded([assetKey]);
+        var snapshot = Sample() with { Job = job };
+        var activity = ActivityComposer.Compose(
+            GameVersion.Title,
+            snapshot,
+            PresenceSettings.CreateDefault(),
+            Session,
+            null,
+            "Looking for a party.");
+
+        Assert.Equal(assetKey, activity.SmallImage);
+        Assert.Equal(displayName, activity.SmallText);
+        Assert.Equal("Looking for a party.", activity.LargeText);
+
+        using var document = JsonDocument.Parse(DiscordPresence.BuildActivityJson(activity));
+        var assets = document.RootElement.GetProperty("assets");
+        Assert.Equal("syphongo", assets.GetProperty("large_image").GetString());
+        Assert.Equal(assetKey, assets.GetProperty("small_image").GetString());
+        Assert.Equal(displayName, assets.GetProperty("small_text").GetString());
+        Assert.Equal("Looking for a party.", assets.GetProperty("large_text").GetString());
+    }
+
+    [Fact]
+    public void UnknownJobOmitsTheSmallImageAndKeepsTheLargeImage()
+    {
+        var snapshot = Sample() with { Job = "UNKNOWN CLASS" };
+        var activity = ActivityComposer.Compose(
+            GameVersion.Title,
+            snapshot,
+            PresenceSettings.CreateDefault(),
+            Session,
+            null,
+            "Hunting MVP cards.");
+
+        Assert.Null(activity.SmallImage);
+        Assert.Null(activity.SmallText);
+
+        using var document = JsonDocument.Parse(DiscordPresence.BuildActivityJson(activity));
+        var assets = document.RootElement.GetProperty("assets");
+        Assert.Equal("syphongo", assets.GetProperty("large_image").GetString());
+        Assert.False(assets.TryGetProperty("small_image", out _));
+        Assert.False(assets.TryGetProperty("small_text", out _));
+        Assert.Equal("Hunting MVP cards.", assets.GetProperty("large_text").GetString());
+    }
+
+    [Fact]
+    public void HideNameDoesNotPutTheIgnInTheJobHoverText()
+    {
+        JobIcons.MarkUploaded(["dragonknight"]);
+        var settings = PresenceSettings.CreateDefault();
+        settings.HideCharacterName = true;
+        var activity = ActivityComposer.Compose(
+            GameVersion.Title,
+            Sample(),
+            settings,
+            Session,
+            null,
+            "Looking for a party.");
+
+        Assert.Equal("Gemstone RO", activity.Details);
+        Assert.Equal("dragonknight", activity.SmallImage);
+        Assert.Equal("Dragon Knight", activity.SmallText);
+        Assert.DoesNotContain(Sample().Name, DiscordPresence.BuildActivityJson(activity));
+    }
+
+    [Fact]
+    public void SmallTextIsLimitedTo128Characters()
+    {
+        var activity = new ActivityPresentation(
+            GameVersion.Title,
+            "IGN: Paul Greyrat",
+            Sample().State,
+            Session.ToUnixTimeSeconds(),
+            ActivityComposer.LargeImageKey,
+            "Looking for a party.",
+            "dragonknight",
+            new string('b', 150),
+            [new ActivityButton(ActivityComposer.PlayLabel, ActivityComposer.PlayUrl)]);
+
+        using var document = JsonDocument.Parse(DiscordPresence.BuildActivityJson(activity));
+        Assert.Equal(new string('b', 128), document.RootElement.GetProperty("assets").GetProperty("small_text").GetString());
+    }
+
     static CharacterSnapshot Sample() =>
         new("Paul Greyrat", "Dragon Knight", 275, 60, Session);
 
