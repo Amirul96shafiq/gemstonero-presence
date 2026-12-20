@@ -8,6 +8,7 @@ public sealed record ActivityPresentation(
     string State,
     long? StartedAtUnix,
     string? LargeImage,
+    string? LargeText,
     IReadOnlyList<ActivityButton> Buttons);
 
 public static class ActivityComposer
@@ -23,13 +24,17 @@ public static class ActivityComposer
         CharacterSnapshot snapshot,
         PresenceSettings settings,
         DateTimeOffset sessionStarted,
-        string? levelUpMessage)
+        string? levelUpMessage,
+        string? flavorLine = null)
     {
         var details = !string.IsNullOrWhiteSpace(levelUpMessage)
             ? levelUpMessage.Trim()
             : settings.HideCharacterName
                 ? HiddenDetails
                 : snapshot.Details;
+        var largeText = settings.FlavorText && !string.IsNullOrWhiteSpace(flavorLine)
+            ? flavorLine.Trim()
+            : null;
         var buttons = new List<ActivityButton>
         {
             new(PlayLabel, PlayUrl),
@@ -45,6 +50,7 @@ public static class ActivityComposer
             snapshot.State,
             sessionStarted.ToUnixTimeSeconds(),
             LargeImageKey,
+            largeText,
             buttons);
     }
 

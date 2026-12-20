@@ -10,6 +10,7 @@ public class ActivityComposerTests
     [Fact]
     public void PrivacyHidesTheCharacterName()
     {
+        const string flavorLine = "Looking for a party.";
         var settings = PresenceSettings.CreateDefault();
         settings.HideCharacterName = true;
         var hidden = ActivityComposer.Compose(
@@ -17,10 +18,13 @@ public class ActivityComposerTests
             Sample(),
             settings,
             Session,
-            levelUpMessage: null);
+            levelUpMessage: null,
+            flavorLine);
 
         Assert.Equal("Gemstone RO", hidden.Details);
         Assert.Equal(Sample().State, hidden.State);
+        Assert.Equal(flavorLine, hidden.LargeText);
+        Assert.DoesNotContain(Sample().Name, DiscordPresence.BuildActivityJson(hidden));
 
         settings.HideCharacterName = false;
         var shown = ActivityComposer.Compose(
@@ -28,8 +32,10 @@ public class ActivityComposerTests
             Sample(),
             settings,
             Session,
-            levelUpMessage: null);
+            levelUpMessage: null,
+            flavorLine);
         Assert.Equal("IGN: Paul Greyrat", shown.Details);
+        Assert.Equal(hidden.LargeText, shown.LargeText);
     }
 
     [Fact]
@@ -41,13 +47,15 @@ public class ActivityComposerTests
             Sample(),
             settings,
             Session,
-            levelUpMessage: null);
+            levelUpMessage: null,
+            flavorLine: "  Hunting MVP cards.  ");
         var second = ActivityComposer.Compose(
             "SyphonPC (Gemstone) 1.0.70",
             Sample() with { BaseLevel = 276 },
             settings,
             Session,
-            levelUpMessage: "Just hit Base Lv 276!");
+            levelUpMessage: "Just hit Base Lv 276!",
+            flavorLine: "Refining gear and praying.");
 
         Assert.Equal(Session.ToUnixTimeSeconds(), first.StartedAtUnix);
         Assert.Equal(first.StartedAtUnix, second.StartedAtUnix);
@@ -62,8 +70,8 @@ public class ActivityComposerTests
         Assert.Equal("Just hit Base Lv 276!", secondActivity.GetProperty("details").GetString());
         Assert.Equal("Dragon Knight \u00B7 Lv. 275/60", firstActivity.GetProperty("state").GetString());
         Assert.Equal("syphongo", firstActivity.GetProperty("assets").GetProperty("large_image").GetString());
-        Assert.False(firstActivity.GetProperty("assets").TryGetProperty("large_text", out _));
-        Assert.False(secondActivity.GetProperty("assets").TryGetProperty("large_text", out _));
+        Assert.Equal("Hunting MVP cards.", firstActivity.GetProperty("assets").GetProperty("large_text").GetString());
+        Assert.Equal("Refining gear and praying.", secondActivity.GetProperty("assets").GetProperty("large_text").GetString());
 
         var buttons = firstActivity.GetProperty("buttons");
         Assert.Equal(2, buttons.GetArrayLength());
@@ -72,6 +80,31 @@ public class ActivityComposerTests
         Assert.Equal("Join Discord", buttons[1].GetProperty("label").GetString());
         Assert.Equal("https://discord.gg/C8HzjVCVp", buttons[1].GetProperty("url").GetString());
         Assert.Equal(ActivityComposer.PlayUrl, secondActivity.GetProperty("buttons")[0].GetProperty("url").GetString());
+    }
+
+    [Theory]
+    [InlineData(false, "Looking for a party.")]
+    [InlineData(true, "   ")]
+    [InlineData(true, null)]
+    public void DisabledOrMissingFlavorOmitsOnlyTheTooltip(bool enabled, string? line)
+    {
+        var settings = new PresenceSettings { FlavorText = enabled };
+        var activity = ActivityComposer.Compose(GameVersion.Title, Sample(), settings, Session, null, line);
+
+        using var document = JsonDocument.Parse(DiscordPresence.BuildActivityJson(activity));
+        var assets = document.RootElement.GetProperty("assets");
+        Assert.Equal("syphongo", assets.GetProperty("large_image").GetString());
+        Assert.False(assets.TryGetProperty("large_text", out _));
+    }
+
+    [Fact]
+    public void TooltipIsLimitedTo128Characters()
+    {
+        var activity = ActivityComposer.Compose(
+            GameVersion.Title, Sample(), PresenceSettings.CreateDefault(), Session, null, new string('a', 150));
+
+        using var document = JsonDocument.Parse(DiscordPresence.BuildActivityJson(activity));
+        Assert.Equal(new string('a', 128), document.RootElement.GetProperty("assets").GetProperty("large_text").GetString());
     }
 
     [Fact]

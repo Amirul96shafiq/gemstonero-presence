@@ -25,8 +25,11 @@ public class PresenceSettingsTests
             Assert.False(root.GetProperty("hideCharacterName").GetBoolean());
             Assert.True(root.GetProperty("levelUpMoment").GetBoolean());
             Assert.False(root.TryGetProperty("showTimer", out _));
-            Assert.False(root.TryGetProperty("flavorText", out _));
-            Assert.False(root.TryGetProperty("flavorLines", out _));
+            Assert.True(root.GetProperty("flavorText").GetBoolean());
+            Assert.Equal(10, root.GetProperty("flavorIntervalMinutes").GetInt32());
+            var lines = root.GetProperty("flavorLines");
+            Assert.Equal(7, lines.GetArrayLength());
+            Assert.Equal(PresenceSettings.DefaultFlavorLines, lines.EnumerateArray().Select(line => line.GetString()));
             Assert.Equal("https://discord.gg/C8HzjVCVp", root.GetProperty("joinDiscordUrl").GetString());
             Assert.True(root.GetProperty("showJoinDiscordButton").GetBoolean());
         }
@@ -70,12 +73,26 @@ public class PresenceSettingsTests
 
             Assert.True(store.Current.HideCharacterName);
             Assert.True(store.Current.LevelUpMoment);
+            Assert.True(store.Current.FlavorText);
+            Assert.Equal(10, store.Current.FlavorIntervalMinutes);
+            Assert.Equal(PresenceSettings.DefaultFlavorLines, store.Current.FlavorLines);
             Assert.Equal(PresenceSettings.DefaultJoinUrl, store.Current.JoinDiscordUrl);
         }
         finally
         {
             Delete(directory);
         }
+    }
+
+    [Fact]
+    public void InvalidFlavorIntervalIsClampedAndNullLinesUseDefaults()
+    {
+        const string json = """{"flavorText":false,"flavorIntervalMinutes":0,"flavorLines":null}""";
+
+        Assert.True(PresenceSettings.TryParse(json, out var settings, out _));
+        Assert.False(settings.FlavorText);
+        Assert.Equal(1, settings.FlavorIntervalMinutes);
+        Assert.Equal(PresenceSettings.DefaultFlavorLines, settings.FlavorLines);
     }
 
     [Fact]

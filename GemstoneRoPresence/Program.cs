@@ -95,6 +95,7 @@ public static class Program
         using var discord = new DiscordPresence(presenceName);
         var reader = new PanelReader();
         var levelUp = new LevelUpTracker();
+        var flavor = new FlavorRotation();
         using var stop = new CancellationTokenSource();
         var debugPath = debug ? Path.Combine(dataDirectory, "last-crop.png") : null;
         var pendingSend = store.Current is not null;
@@ -111,6 +112,7 @@ public static class Program
         if (store.Current is not null)
         {
             tray.SetCharacter(store.Current.Name);
+            flavor.Advance(DateTimeOffset.UtcNow, settings.Current);
         }
 
         log.Write("Close CustomRP while this helper is running. Both would overwrite the same presence.");
@@ -121,6 +123,7 @@ public static class Program
                 sessionStarted,
                 presenceName,
                 levelUpMessage: null,
+                flavor.Current,
                 log,
                 ref discordDown,
                 ref lastActivity))
@@ -141,6 +144,7 @@ public static class Program
                     discord,
                     settings,
                     levelUp,
+                    flavor,
                     sessionStarted,
                     presenceName,
                     tray,
@@ -176,6 +180,7 @@ public static class Program
         DiscordPresence discord,
         SettingsStore settings,
         LevelUpTracker levelUp,
+        FlavorRotation flavor,
         DateTimeOffset sessionStarted,
         string presenceName,
         TrayHost tray,
@@ -229,7 +234,8 @@ public static class Program
             }
 
             var levelUpMessage = view.Settings.LevelUpMoment ? levelUp.Message : null;
-            var shouldSend = pendingSend || snapshotChanged || levelExpired || settingsChanged;
+            var flavorChanged = store.Current is not null && flavor.Advance(now, view.Settings);
+            var shouldSend = pendingSend || snapshotChanged || levelExpired || settingsChanged || flavorChanged;
             if (shouldSend && store.Current is not null)
             {
                 pendingSend = !TrySend(
@@ -239,6 +245,7 @@ public static class Program
                     sessionStarted,
                     presenceName,
                     levelUpMessage,
+                    flavor.Current,
                     log,
                     ref discordDown,
                     ref lastActivity);
@@ -481,6 +488,7 @@ public static class Program
         DateTimeOffset sessionStarted,
         string presenceName,
         string? levelUpMessage,
+        string? flavorLine,
         ReadLog log,
         ref bool discordDown,
         ref string? lastActivity)
@@ -490,7 +498,8 @@ public static class Program
             snapshot,
             settings,
             sessionStarted,
-            levelUpMessage);
+            levelUpMessage,
+            flavorLine);
         var body = DiscordPresence.BuildActivityJson(activity);
         if (string.Equals(body, lastActivity, StringComparison.Ordinal))
         {

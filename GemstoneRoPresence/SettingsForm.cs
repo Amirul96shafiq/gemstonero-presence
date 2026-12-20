@@ -19,6 +19,9 @@ public sealed class SettingsForm : Form
     readonly ParchmentOptionRow _hideNameRow;
     readonly ParchmentOptionRow _levelUpRow;
     readonly ParchmentOptionRow _joinRow;
+    readonly ParchmentOptionRow _flavorRow;
+    readonly ParchmentIntervalRow _intervalRow;
+    readonly int _initialIntervalMinutes;
     readonly SyphonPillButton _cancelButton;
     readonly SyphonPillButton _saveButton;
     readonly SyphonCloseButton _closeButton;
@@ -76,22 +79,39 @@ public sealed class SettingsForm : Form
         {
             TabIndex = 2,
         };
+        _flavorRow = new ParchmentOptionRow(
+            "Flavor text",
+            "Show a rotating line when someone hovers over the SG logo in Discord.",
+            current.FlavorText)
+        {
+            TabIndex = 3,
+        };
+        _initialIntervalMinutes = Math.Max(1, current.FlavorIntervalMinutes);
+        _intervalRow = new ParchmentIntervalRow(
+            "Rotation interval",
+            "Minutes between flavor line changes.",
+            _initialIntervalMinutes)
+        {
+            Enabled = current.FlavorText,
+            TabIndex = 4,
+        };
+        _flavorRow.CheckedChanged += (_, _) => _intervalRow.Enabled = FlavorText;
 
         _cancelButton = new SyphonPillButton("Cancel", SyphonButtonVariant.Secondary)
         {
             DialogResult = DialogResult.Cancel,
-            TabIndex = 3,
+            TabIndex = 5,
         };
         _saveButton = new SyphonPillButton("Save", SyphonButtonVariant.Primary)
         {
-            TabIndex = 4,
+            TabIndex = 6,
         };
         _saveButton.Click += (_, _) => CommitSave();
 
         _closeButton = new SyphonCloseButton
         {
             DialogResult = DialogResult.Cancel,
-            TabIndex = 5,
+            TabIndex = 8,
             TabStop = false,
             AccessibleName = "Close",
         };
@@ -105,6 +125,8 @@ public sealed class SettingsForm : Form
         Controls.Add(_hideNameRow);
         Controls.Add(_levelUpRow);
         Controls.Add(_joinRow);
+        Controls.Add(_flavorRow);
+        Controls.Add(_intervalRow);
         Controls.Add(_cancelButton);
         Controls.Add(_saveButton);
 
@@ -132,6 +154,22 @@ public sealed class SettingsForm : Form
     {
         get => _joinRow.Checked;
         set => _joinRow.Checked = value;
+    }
+
+    public bool FlavorText
+    {
+        get => _flavorRow.Checked;
+        set => _flavorRow.Checked = value;
+    }
+
+    public int FlavorIntervalMinutes
+    {
+        get
+        {
+            _intervalRow.CommitPendingEdit();
+            return _intervalRow.Value;
+        }
+        set => _intervalRow.Value = Math.Max(1, value);
     }
 
     public void SaveChanges() => CommitSave();
@@ -216,10 +254,14 @@ public sealed class SettingsForm : Form
     void CommitSave()
     {
         var source = _latest();
+        var interval = FlavorIntervalMinutes;
         Saved = new PresenceSettings
         {
             HideCharacterName = _hideNameRow.Checked,
             LevelUpMoment = _levelUpRow.Checked,
+            FlavorText = _flavorRow.Checked,
+            FlavorIntervalMinutes = interval == _initialIntervalMinutes ? source.FlavorIntervalMinutes : interval,
+            FlavorLines = new(source.FlavorLines),
             JoinDiscordUrl = source.JoinDiscordUrl,
             ShowJoinDiscordButton = _joinRow.Checked,
         };
@@ -305,7 +347,7 @@ public sealed class SettingsForm : Form
 
         var cursorY = (int)_dividerY + SyphonTheme.ScaleInt(14, dpi);
         var rowGap = SyphonTheme.ScaleInt(10, dpi);
-        ParchmentOptionRow[] rows = [_hideNameRow, _levelUpRow, _joinRow];
+        ParchmentOptionRow[] rows = [_hideNameRow, _levelUpRow, _joinRow, _flavorRow];
         foreach (var row in rows)
         {
             row.UpdateDpiMetrics(dpi);
@@ -314,7 +356,10 @@ public sealed class SettingsForm : Form
             cursorY += rowHeight + rowGap;
         }
 
-        _footerLineY = cursorY - rowGap + SyphonTheme.ScaleInt(14, dpi);
+        _intervalRow.UpdateDpiMetrics(dpi);
+        var intervalHeight = _intervalRow.MeasurePreferredHeight(contentWidth);
+        _intervalRow.Bounds = new Rectangle(padX, cursorY, contentWidth, intervalHeight);
+        _footerLineY = _intervalRow.Bottom + SyphonTheme.ScaleInt(14, dpi);
 
         var buttonHeight = SyphonTheme.ScaleInt(38, dpi);
         var buttonGap = SyphonTheme.ScaleInt(10, dpi);
@@ -396,6 +441,8 @@ sealed class ParchmentOptionRow : Control
         _descriptionFont = SyphonTheme.CreateUiFont(8.75f, FontStyle.Regular);
     }
 
+    public event EventHandler? CheckedChanged;
+
     public bool Checked
     {
         get => _checked;
@@ -408,6 +455,7 @@ sealed class ParchmentOptionRow : Control
 
             _checked = value;
             Invalidate();
+            CheckedChanged?.Invoke(this, EventArgs.Empty);
         }
     }
 
@@ -656,6 +704,567 @@ sealed class ParchmentOptionRow : Control
         using (var thumbPen = new Pen(thumbBorder, Math.Max(1f, SyphonTheme.Scale(1f, dpi))))
         {
             graphics.DrawEllipse(thumbPen, thumbRect);
+        }
+    }
+}
+
+sealed class ParchmentIntervalRow : Control
+{
+    const int MinimumMinutes = 1;
+    const int MaximumEditDigits = 10;
+
+    readonly string _title;
+    readonly string _description;
+    Font _titleFont;
+    Font _descriptionFont;
+    Font _valueFont;
+    int _value;
+    string _editText = "";
+    bool _editing;
+    bool _replaceOnType;
+    bool _hovered;
+    int _dpi = 96;
+    int _pressedStep;
+    Rectangle _minusBounds;
+    Rectangle _plusBounds;
+    Rectangle _valueBounds;
+
+    public ParchmentIntervalRow(string title, string description, int initialValue)
+    {
+        _title = title;
+        _description = description;
+        _value = Math.Max(MinimumMinutes, initialValue);
+
+        SetStyle(
+            ControlStyles.AllPaintingInWmPaint
+            | ControlStyles.UserPaint
+            | ControlStyles.OptimizedDoubleBuffer
+            | ControlStyles.ResizeRedraw
+            | ControlStyles.Selectable
+            | ControlStyles.SupportsTransparentBackColor,
+            true);
+
+        BackColor = Color.Transparent;
+        TabStop = true;
+        AccessibleName = "Flavor text rotation interval in minutes";
+        AccessibleDescription = description;
+        AccessibleRole = AccessibleRole.SpinButton;
+
+        _titleFont = SyphonTheme.CreateSerifFont(10.5f, FontStyle.Bold);
+        _descriptionFont = SyphonTheme.CreateUiFont(8.75f, FontStyle.Regular);
+        _valueFont = SyphonTheme.CreateSerifFont(11f, FontStyle.Bold);
+    }
+
+    public int Minimum => MinimumMinutes;
+
+    public int Value
+    {
+        get => _value;
+        set
+        {
+            var clamped = Math.Max(MinimumMinutes, value);
+            if (_value == clamped && !_editing)
+            {
+                return;
+            }
+
+            _value = clamped;
+            _editing = false;
+            _editText = "";
+            Invalidate();
+        }
+    }
+
+    public void UpdateDpiMetrics(int dpi)
+    {
+        _dpi = Math.Max(96, dpi);
+    }
+
+    public int MeasurePreferredHeight(int width)
+    {
+        var padX = SyphonTheme.ScaleInt(14, _dpi);
+        var padY = SyphonTheme.ScaleInt(11, _dpi);
+        var stepperWidth = MeasureStepperWidth(_dpi);
+        var columnGap = SyphonTheme.ScaleInt(14, _dpi);
+        var textGap = SyphonTheme.ScaleInt(3, _dpi);
+        var textWidth = Math.Max(80, width - padX * 2 - stepperWidth - columnGap);
+
+        var titleSize = TextRenderer.MeasureText(
+            _title,
+            _titleFont,
+            new Size(textWidth, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+        var descriptionSize = TextRenderer.MeasureText(
+            _description,
+            _descriptionFont,
+            new Size(textWidth, int.MaxValue),
+            TextFormatFlags.WordBreak | TextFormatFlags.NoPadding);
+
+        var textHeight = titleSize.Height + textGap + descriptionSize.Height;
+        var stepperHeight = SyphonTheme.ScaleInt(28, _dpi);
+        return padY * 2 + Math.Max(textHeight, stepperHeight);
+    }
+
+    public void CommitPendingEdit()
+    {
+        if (!_editing)
+        {
+            return;
+        }
+
+        if (int.TryParse(_editText, out var parsed))
+        {
+            Value = parsed < MinimumMinutes ? MinimumMinutes : parsed;
+            return;
+        }
+
+        _editing = false;
+        _editText = "";
+        Invalidate();
+    }
+
+    protected override void OnEnabledChanged(EventArgs e)
+    {
+        base.OnEnabledChanged(e);
+        if (!Enabled)
+        {
+            CommitPendingEdit();
+            _pressedStep = 0;
+        }
+
+        Invalidate();
+    }
+
+    protected override void OnMouseEnter(EventArgs e)
+    {
+        base.OnMouseEnter(e);
+        _hovered = true;
+        Invalidate();
+    }
+
+    protected override void OnMouseLeave(EventArgs e)
+    {
+        base.OnMouseLeave(e);
+        _hovered = false;
+        _pressedStep = 0;
+        Cursor = Cursors.Default;
+        Invalidate();
+    }
+
+    protected override void OnMouseMove(MouseEventArgs e)
+    {
+        base.OnMouseMove(e);
+        UpdateStepperBounds();
+        if (!Enabled)
+        {
+            Cursor = Cursors.Default;
+            return;
+        }
+
+        if (_minusBounds.Contains(e.Location) || _plusBounds.Contains(e.Location))
+        {
+            Cursor = Cursors.Hand;
+            return;
+        }
+
+        Cursor = _valueBounds.Contains(e.Location) ? Cursors.IBeam : Cursors.Default;
+    }
+
+    protected override void OnMouseDown(MouseEventArgs e)
+    {
+        base.OnMouseDown(e);
+        if (!Enabled || e.Button != MouseButtons.Left)
+        {
+            return;
+        }
+
+        Focus();
+        UpdateStepperBounds();
+        if (_minusBounds.Contains(e.Location))
+        {
+            CommitPendingEdit();
+            _pressedStep = -1;
+            Invalidate();
+            return;
+        }
+
+        if (_plusBounds.Contains(e.Location))
+        {
+            CommitPendingEdit();
+            _pressedStep = 1;
+            Invalidate();
+            return;
+        }
+
+        if (_valueBounds.Contains(e.Location))
+        {
+            BeginEdit(selectAll: true);
+        }
+    }
+
+    protected override void OnMouseUp(MouseEventArgs e)
+    {
+        base.OnMouseUp(e);
+        if (e.Button != MouseButtons.Left || _pressedStep == 0)
+        {
+            return;
+        }
+
+        var step = _pressedStep;
+        _pressedStep = 0;
+        Invalidate();
+        if (!Enabled)
+        {
+            return;
+        }
+
+        UpdateStepperBounds();
+        var hit = step < 0 ? _minusBounds : _plusBounds;
+        if (hit.Contains(e.Location))
+        {
+            AdjustValue(step);
+        }
+    }
+
+    protected override void OnMouseWheel(MouseEventArgs e)
+    {
+        base.OnMouseWheel(e);
+        if (!Enabled || !Focused)
+        {
+            return;
+        }
+
+        CommitPendingEdit();
+        AdjustValue(e.Delta > 0 ? 1 : -1);
+    }
+
+    protected override void OnKeyDown(KeyEventArgs e)
+    {
+        base.OnKeyDown(e);
+        if (!Enabled)
+        {
+            return;
+        }
+
+        if (e.KeyCode is Keys.Up or Keys.Add)
+        {
+            CommitPendingEdit();
+            AdjustValue(1);
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            return;
+        }
+
+        if (e.KeyCode is Keys.Down or Keys.Subtract)
+        {
+            CommitPendingEdit();
+            AdjustValue(-1);
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            return;
+        }
+
+        if (e.KeyCode == Keys.Enter)
+        {
+            CommitPendingEdit();
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            return;
+        }
+
+        if (e.KeyCode == Keys.Escape && _editing)
+        {
+            _editing = false;
+            _editText = "";
+            Invalidate();
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+            return;
+        }
+
+        if (e.KeyCode == Keys.Back && _editing)
+        {
+            if (_editText.Length > 0)
+            {
+                _editText = _editText[..^1];
+                Invalidate();
+            }
+
+            e.Handled = true;
+            e.SuppressKeyPress = true;
+        }
+    }
+
+    protected override void OnKeyPress(KeyPressEventArgs e)
+    {
+        base.OnKeyPress(e);
+        if (!Enabled || !char.IsDigit(e.KeyChar))
+        {
+            return;
+        }
+
+        if (!_editing || _replaceOnType)
+        {
+            BeginEdit(selectAll: false);
+            _editText = "";
+            _replaceOnType = false;
+        }
+
+        if (_editText.Length < MaximumEditDigits)
+        {
+            _editText += e.KeyChar;
+            Invalidate();
+        }
+
+        e.Handled = true;
+    }
+
+    protected override void OnGotFocus(EventArgs e)
+    {
+        base.OnGotFocus(e);
+        Invalidate();
+    }
+
+    protected override void OnLostFocus(EventArgs e)
+    {
+        base.OnLostFocus(e);
+        CommitPendingEdit();
+        Invalidate();
+    }
+
+    protected override void OnPaint(PaintEventArgs e)
+    {
+        var graphics = e.Graphics;
+        graphics.SmoothingMode = SmoothingMode.AntiAlias;
+        graphics.PixelOffsetMode = PixelOffsetMode.HighQuality;
+        graphics.TextRenderingHint = TextRenderingHint.ClearTypeGridFit;
+
+        var dpi = Math.Max(96, DeviceDpi);
+        _dpi = dpi;
+        UpdateStepperBounds();
+
+        var margin = SyphonTheme.Scale(1.5f, dpi);
+        var cardRect = new RectangleF(
+            margin,
+            margin,
+            Width - margin * 2f - 1f,
+            Height - margin * 2f - 1f);
+        var radius = SyphonTheme.Scale(10f, dpi);
+        var active = Enabled;
+
+        var topFill = !active
+            ? Color.FromArgb(220, SyphonTheme.ParchmentLo)
+            : _hovered
+                ? SyphonTheme.CardHover
+                : SyphonTheme.CardSurface;
+        var bottomFill = !active
+            ? Color.FromArgb(220, 0xF3, 0xE4, 0xC4)
+            : _hovered
+                ? SyphonTheme.ParchmentHi
+                : Color.FromArgb(0xF9, 0xEE, 0xD6);
+
+        using (var cardPath = SyphonTheme.CreateRoundedRectPath(cardRect, radius))
+        {
+            using (var fillBrush = new LinearGradientBrush(cardRect, topFill, bottomFill, LinearGradientMode.Vertical))
+            {
+                graphics.FillPath(fillBrush, cardPath);
+            }
+
+            var borderColor = !active
+                ? Color.FromArgb(90, SyphonTheme.GoldLine)
+                : _hovered
+                    ? SyphonTheme.CardBorderHover
+                    : SyphonTheme.CardBorder;
+            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(1.15f, dpi))))
+            {
+                graphics.DrawPath(borderPen, cardPath);
+            }
+        }
+
+        if (Focused && ShowFocusCues && active)
+        {
+            SyphonTheme.DrawFocusRing(graphics, cardRect, radius, dpi);
+        }
+
+        var padX = SyphonTheme.ScaleInt(14, dpi);
+        var padY = SyphonTheme.ScaleInt(11, dpi);
+        var columnGap = SyphonTheme.ScaleInt(14, dpi);
+        var textGap = SyphonTheme.ScaleInt(3, dpi);
+        var textWidth = Math.Max(60, _minusBounds.Left - columnGap - padX);
+        var titleRect = new Rectangle(padX, padY, textWidth, Height - padY * 2);
+        var titleFlags = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding;
+        var titleSize = TextRenderer.MeasureText(graphics, _title, _titleFont, titleRect.Size, titleFlags);
+        var titleColor = !active ? SyphonTheme.InkMuted : _hovered ? SyphonTheme.Royal : SyphonTheme.Ink;
+        TextRenderer.DrawText(graphics, _title, _titleFont, titleRect, titleColor, titleFlags);
+
+        var descriptionRect = new Rectangle(
+            padX,
+            padY + titleSize.Height + textGap,
+            textWidth,
+            Math.Max(1, Height - padY * 2 - titleSize.Height - textGap));
+        TextRenderer.DrawText(
+            graphics,
+            _description,
+            _descriptionFont,
+            descriptionRect,
+            SyphonTheme.InkMuted,
+            titleFlags);
+
+        DrawStepButton(graphics, _minusBounds, plus: false, _pressedStep < 0, dpi, active);
+        DrawValueWell(graphics, dpi, active);
+        DrawStepButton(graphics, _plusBounds, plus: true, _pressedStep > 0, dpi, active);
+    }
+
+    protected override void Dispose(bool disposing)
+    {
+        if (disposing)
+        {
+            _titleFont.Dispose();
+            _descriptionFont.Dispose();
+            _valueFont.Dispose();
+        }
+
+        base.Dispose(disposing);
+    }
+
+    protected override bool IsInputKey(Keys keyData)
+    {
+        return keyData is Keys.Up or Keys.Down || base.IsInputKey(keyData);
+    }
+
+    void BeginEdit(bool selectAll)
+    {
+        _editing = true;
+        _replaceOnType = selectAll;
+        _editText = selectAll ? _value.ToString() : _editText;
+        Invalidate();
+    }
+
+    void AdjustValue(int delta)
+    {
+        if (delta > 0 && _value == int.MaxValue)
+        {
+            return;
+        }
+
+        Value = _value + delta;
+    }
+
+    void UpdateStepperBounds()
+    {
+        var dpi = Math.Max(96, DeviceDpi);
+        var padX = SyphonTheme.ScaleInt(14, dpi);
+        var buttonSize = SyphonTheme.ScaleInt(28, dpi);
+        var valueWidth = SyphonTheme.ScaleInt(56, dpi);
+        var gap = SyphonTheme.ScaleInt(4, dpi);
+        var top = Math.Max(0, (Height - buttonSize) / 2);
+        var plusLeft = Width - padX - buttonSize;
+        _plusBounds = new Rectangle(plusLeft, top, buttonSize, buttonSize);
+        _valueBounds = new Rectangle(_plusBounds.Left - gap - valueWidth, top, valueWidth, buttonSize);
+        _minusBounds = new Rectangle(_valueBounds.Left - gap - buttonSize, top, buttonSize, buttonSize);
+    }
+
+    static int MeasureStepperWidth(int dpi)
+    {
+        var buttonSize = SyphonTheme.ScaleInt(28, dpi);
+        var valueWidth = SyphonTheme.ScaleInt(56, dpi);
+        var gap = SyphonTheme.ScaleInt(4, dpi);
+        return buttonSize * 2 + valueWidth + gap * 2;
+    }
+
+    void DrawStepButton(Graphics graphics, Rectangle bounds, bool plus, bool pressed, int dpi, bool active)
+    {
+        var rect = new RectangleF(bounds.X + 0.5f, bounds.Y + 0.5f, bounds.Width - 1.5f, bounds.Height - 1.5f);
+        var radius = SyphonTheme.Scale(7f, dpi);
+        var top = !active
+            ? SyphonTheme.ParchmentLo
+            : pressed
+                ? SyphonTheme.CardPressed
+                : _hovered
+                    ? SyphonTheme.CardHover
+                    : SyphonTheme.ParchmentHi;
+        var bottom = !active
+            ? Color.FromArgb(0xF0, 0xE0, 0xBE)
+            : pressed
+                ? Color.FromArgb(0xED, 0xDB, 0xB5)
+                : SyphonTheme.SecondaryBottom;
+
+        using (var path = SyphonTheme.CreateRoundedRectPath(rect, radius))
+        {
+            using (var fillBrush = new LinearGradientBrush(rect, top, bottom, LinearGradientMode.Vertical))
+            {
+                graphics.FillPath(fillBrush, path);
+            }
+
+            var borderColor = !active ? Color.FromArgb(110, SyphonTheme.GoldLine) : SyphonTheme.GoldLine;
+            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(1.15f, dpi))))
+            {
+                graphics.DrawPath(borderPen, path);
+            }
+        }
+
+        var glyphColor = !active ? SyphonTheme.InkMuted : SyphonTheme.GoldBrown;
+        var arm = bounds.Width * 0.22f;
+        var centerX = bounds.Left + bounds.Width / 2f;
+        var centerY = bounds.Top + bounds.Height / 2f;
+        using var glyphPen = new Pen(glyphColor, Math.Max(1.6f, SyphonTheme.Scale(1.7f, dpi)))
+        {
+            StartCap = LineCap.Round,
+            EndCap = LineCap.Round,
+        };
+        graphics.DrawLine(glyphPen, centerX - arm, centerY, centerX + arm, centerY);
+        if (plus)
+        {
+            graphics.DrawLine(glyphPen, centerX, centerY - arm, centerX, centerY + arm);
+        }
+    }
+
+    void DrawValueWell(Graphics graphics, int dpi, bool active)
+    {
+        var rect = new RectangleF(
+            _valueBounds.X + 0.5f,
+            _valueBounds.Y + 0.5f,
+            _valueBounds.Width - 1.5f,
+            _valueBounds.Height - 1.5f);
+        var radius = SyphonTheme.Scale(7f, dpi);
+        var fill = !active ? SyphonTheme.ParchmentLo : SyphonTheme.ParchmentHi;
+
+        using (var path = SyphonTheme.CreateRoundedRectPath(rect, radius))
+        {
+            using (var fillBrush = new SolidBrush(fill))
+            {
+                graphics.FillPath(fillBrush, path);
+            }
+
+            var borderColor = !active
+                ? Color.FromArgb(110, SyphonTheme.WellFrame)
+                : _editing || Focused
+                    ? SyphonTheme.WellFrame
+                    : SyphonTheme.GoldLine;
+            using (var borderPen = new Pen(borderColor, Math.Max(1f, SyphonTheme.Scale(1.2f, dpi))))
+            {
+                graphics.DrawPath(borderPen, path);
+            }
+        }
+
+        var display = _editing ? _editText : _value.ToString();
+        var textColor = !active ? SyphonTheme.InkMuted : SyphonTheme.Ink;
+        var flags = TextFormatFlags.HorizontalCenter | TextFormatFlags.VerticalCenter | TextFormatFlags.NoPadding;
+        TextRenderer.DrawText(graphics, display, _valueFont, _valueBounds, textColor, flags);
+
+        if (_editing && Focused && active)
+        {
+            var textSize = TextRenderer.MeasureText(graphics, display.Length == 0 ? "0" : display, _valueFont, _valueBounds.Size, flags);
+            var caretX = _valueBounds.Left + (_valueBounds.Width + textSize.Width) / 2 + SyphonTheme.ScaleInt(1, dpi);
+            if (display.Length == 0)
+            {
+                caretX = _valueBounds.Left + _valueBounds.Width / 2;
+            }
+
+            var caretTop = _valueBounds.Top + SyphonTheme.ScaleInt(6, dpi);
+            var caretBottom = _valueBounds.Bottom - SyphonTheme.ScaleInt(6, dpi);
+            using var caretPen = new Pen(SyphonTheme.Royal, Math.Max(1f, SyphonTheme.Scale(1.2f, dpi)));
+            graphics.DrawLine(caretPen, caretX, caretTop, caretX, caretBottom);
         }
     }
 }

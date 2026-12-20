@@ -15,6 +15,8 @@ public class SettingsFormTests
             {
                 HideCharacterName = true,
                 LevelUpMoment = false,
+                FlavorText = false,
+                FlavorIntervalMinutes = 15,
                 ShowJoinDiscordButton = false,
                 JoinDiscordUrl = "https://discord.gg/example",
             };
@@ -23,13 +25,44 @@ public class SettingsFormTests
 
             Assert.True(form.HideCharacterName);
             Assert.False(form.LevelUpMoment);
+            Assert.False(form.FlavorText);
+            Assert.Equal(15, form.FlavorIntervalMinutes);
+            Assert.False(FindIntervalControl(form).Enabled);
             Assert.False(form.ShowJoinDiscordButton);
             Assert.Null(form.Saved);
         });
     }
 
     [Fact]
-    public void SavingUpdatesTogglesAndPreservesLatestJoinDiscordUrl()
+    public void FlavorIntervalAcceptsWholeMinutesAndKeepsTheEditWhenToggled()
+    {
+        RunOnSta(() =>
+        {
+            var initial = PresenceSettings.CreateDefault();
+            var latest = new PresenceSettings { FlavorIntervalMinutes = 27, FlavorLines = ["Custom line."] };
+            using var form = new SettingsForm(initial, () => latest);
+            var minutes = FindIntervalControl(form);
+
+            Assert.Equal(10, form.FlavorIntervalMinutes);
+            form.FlavorIntervalMinutes = 0;
+            Assert.Equal(1, form.FlavorIntervalMinutes);
+            form.FlavorIntervalMinutes = 120;
+            form.FlavorText = false;
+            Assert.False(minutes.Enabled);
+            form.FlavorText = true;
+            Assert.True(minutes.Enabled);
+            Assert.Equal(120, form.FlavorIntervalMinutes);
+            Assert.Equal(10, initial.FlavorIntervalMinutes);
+
+            form.SaveChanges();
+
+            Assert.Equal(120, form.Saved!.FlavorIntervalMinutes);
+            Assert.Equal("Custom line.", Assert.Single(form.Saved.FlavorLines));
+        });
+    }
+
+    [Fact]
+    public void SavingUpdatesTogglesAndPreservesLatestUneditedSettings()
     {
         RunOnSta(() =>
         {
@@ -44,6 +77,8 @@ public class SettingsFormTests
             {
                 HideCharacterName = false,
                 LevelUpMoment = true,
+                FlavorIntervalMinutes = 27,
+                FlavorLines = ["Custom line."],
                 ShowJoinDiscordButton = true,
                 JoinDiscordUrl = "https://discord.gg/updated-on-disk",
             };
@@ -51,6 +86,8 @@ public class SettingsFormTests
             using var form = new SettingsForm(initial, () => latest);
             form.HideCharacterName = true;
             form.LevelUpMoment = false;
+            Assert.True(form.FlavorText);
+            form.FlavorText = false;
             form.ShowJoinDiscordButton = false;
 
             form.SaveChanges();
@@ -59,6 +96,9 @@ public class SettingsFormTests
             Assert.NotNull(form.Saved);
             Assert.True(form.Saved!.HideCharacterName);
             Assert.False(form.Saved.LevelUpMoment);
+            Assert.False(form.Saved.FlavorText);
+            Assert.Equal(27, form.Saved.FlavorIntervalMinutes);
+            Assert.Equal("Custom line.", Assert.Single(form.Saved.FlavorLines));
             Assert.False(form.Saved.ShowJoinDiscordButton);
             Assert.Equal("https://discord.gg/updated-on-disk", form.Saved.JoinDiscordUrl);
         });
@@ -75,9 +115,11 @@ public class SettingsFormTests
 
             var client = form.ClientRectangle;
             Assert.True(client.Width > 0 && client.Height > 0);
-            Assert.Equal(6, form.Controls.Count);
-
             var controls = form.Controls.Cast<Control>().ToArray();
+            Assert.Equal(4, controls.Count(control => control.AccessibleRole == AccessibleRole.CheckButton));
+            Assert.Contains(controls, control => control.AccessibleName == "Flavor text");
+            Assert.Contains(controls, control => control.AccessibleName == "Flavor text rotation interval in minutes");
+            Assert.DoesNotContain(controls, control => control is NumericUpDown);
             foreach (var control in controls)
             {
                 Assert.True(control.Width > 0 && control.Height > 0, $"Control {control.GetType().Name} has empty size.");
@@ -112,6 +154,10 @@ public class SettingsFormTests
         Assert.Equal(48, scaled.Width);
         Assert.Equal(48, scaled.Height);
     }
+
+    static Control FindIntervalControl(SettingsForm form) =>
+        Assert.Single(form.Controls.Cast<Control>(), control =>
+            control.AccessibleName == "Flavor text rotation interval in minutes");
 
     static void RunOnSta(Action action)
     {

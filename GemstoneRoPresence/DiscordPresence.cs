@@ -146,10 +146,16 @@ public sealed class DiscordPresence : IDisposable
 
         if (!string.IsNullOrWhiteSpace(activity.LargeImage))
         {
-            node["assets"] = new JsonObject
+            var assets = new JsonObject
             {
                 ["large_image"] = activity.LargeImage,
             };
+            if (!string.IsNullOrWhiteSpace(activity.LargeText))
+            {
+                assets["large_text"] = TrimField(activity.LargeText);
+            }
+
+            node["assets"] = assets;
         }
 
         var buttons = new JsonArray();

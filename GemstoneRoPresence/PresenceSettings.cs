@@ -6,24 +6,37 @@ public sealed class PresenceSettings
 {
     public const string DefaultJoinUrl = "https://discord.gg/C8HzjVCVp";
 
+    public static IReadOnlyList<string> DefaultFlavorLines { get; } =
+    [
+        "Murdering Poring like no tomorrow.",
+        "Looking for a party.",
+        "Grinding zeny, one mob at a time.",
+        "Auto-hunting through the night.",
+        "AFK in Prontera... maybe.",
+        "Hunting MVP cards.",
+        "Refining gear and praying.",
+    ];
+
     public bool HideCharacterName { get; set; }
 
     public bool LevelUpMoment { get; set; } = true;
+
+    public bool FlavorText { get; set; } = true;
+
+    public int FlavorIntervalMinutes { get; set; } = 10;
+
+    public List<string> FlavorLines { get; set; } = new(DefaultFlavorLines);
 
     public string JoinDiscordUrl { get; set; } = DefaultJoinUrl;
 
     public bool ShowJoinDiscordButton { get; set; } = true;
 
-    public static PresenceSettings CreateDefault() => new()
-    {
-        HideCharacterName = false,
-        LevelUpMoment = true,
-        JoinDiscordUrl = DefaultJoinUrl,
-        ShowJoinDiscordButton = true,
-    };
+    public static PresenceSettings CreateDefault() => new();
 
     public void Normalize()
     {
+        FlavorIntervalMinutes = Math.Max(1, FlavorIntervalMinutes);
+        FlavorLines ??= new(DefaultFlavorLines);
         JoinDiscordUrl ??= DefaultJoinUrl;
     }
 
