@@ -6,11 +6,13 @@
 
 Lightweight, **read-only** Windows tray helper that reads your character's Basic Info panel via OCR and updates Discord Rich Presence for **SyphonPC (Gemstone RO)**.
 
-`.NET 8` · `Windows 10/11` · `Windows.Graphics.Capture + OCR` · `Discord IPC`
+`.NET 8` · `Windows 11` · `Windows.Graphics.Capture + OCR` · `Discord IPC`
 
 ---
 
 ## Note
+
+Requires **Windows 11** (build `10.0.22000` or newer).
 
 OCR works only with the **Legacy UI theme**, and only while **Basic Info** is **expanded**.
 
@@ -59,7 +61,7 @@ flowchart LR
 
 ## Quick Start
 
-Requires **.NET 8 SDK** and **Windows 10/11** (`10.0.22000.0+`) with a Windows OCR language pack (e.g. `en-US`).
+Requires **.NET 8 SDK** and **Windows 11** (`10.0.22000.0+`) with a Windows OCR language pack (e.g. `en-US`).
 
 ```bash
 # Run unit tests
