@@ -30,7 +30,7 @@ To install OCR if it is missing: **Settings → Time & language → Language & r
 
 ## Install and run
 
-1. Download `GemstoneRoPresence-win-x64.zip` from [GitHub Releases](https://github.com/Amirul96shafiq/gemstonero-screen-info-capture/releases/latest). That file is the ready-to-run helper.
+1. Download `GemstoneRoPresence-win-x64.zip` from [GitHub Releases](https://github.com/Amirul96shafiq/gemstonero-presence/releases/latest). That file is the ready-to-run helper.
 2. Extract the zip to a folder you will keep, such as `C:\Tools\GemstoneRoPresence`.
 3. Start Discord, then start SyphonPC.
 4. Run `GemstoneRoPresence.exe`.
