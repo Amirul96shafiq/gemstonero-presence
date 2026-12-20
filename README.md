@@ -10,15 +10,100 @@ Lightweight, **read-only** Windows tray helper that reads your character's Basic
 
 ---
 
-## Note
+## Requirements
 
-Requires **Windows 11** (build `10.0.22000` or newer).
+- **Windows 11** (build `10.0.22000` or newer)
+- **Discord desktop** running and signed in
+- **SyphonPC** with the **Legacy UI theme**
+- **Basic Info** expanded and kept in the **top-left** corner of the game window
+- A Windows OCR language pack, such as `en-US`
 
-OCR works only with the **Legacy UI theme**, and only while **Basic Info** is **expanded**.
+OCR works only with the Legacy UI theme, and only while Basic Info is expanded.
 
 - Expanded: the title bar says `Basic Info`, the name and job are on the next line, and `BASE LV` / `JOB LV` are visible under the level circles.
 - Collapsed: the title bar shows the character name, and those labels are hidden. The helper cannot read this layout.
 - Keep the window in the top-left corner. The helper captures only that region.
+
+To install OCR if it is missing: **Settings → Time & language → Language & region →** your language **→ Language options → Optical character recognition**.
+
+---
+
+## Install and run
+
+1. Download `GemstoneRoPresence-win-x64.zip` from [GitHub Releases](https://github.com/Amirul96shafiq/gemstonero-screen-info-capture/releases) when a release is published. Until then, a developer can build the same zip with [`scripts/publish.ps1`](scripts/publish.ps1).
+2. Extract the zip to a folder you will keep, such as `C:\Tools\GemstoneRoPresence`.
+3. Start Discord, then start SyphonPC.
+4. Run `GemstoneRoPresence.exe`.
+
+The helper is self-contained. Players do not need the .NET SDK.
+
+On first launch the helper writes a hidden Windows startup entry so a `--watch` process starts with Windows. The watcher launches the tray helper when `SyphonPC` starts and the helper exits when the game closes.
+
+If the game is not running, a direct launch writes `read fail game_not_running | exit` to the log and closes.
+
+---
+
+## Use
+
+Right-click the tray icon:
+
+- **Show console** — live OCR and Discord log
+- **Settings** — presence options
+- **Exit** — close the helper for this session
+
+Double-click the tray icon to open the console. Hover the icon to see the current character name, or `Waiting for game`.
+
+### Settings
+
+- **Hide character name** — show `Gemstone RO` instead of your IGN
+- **Level-up moment** — celebrate Base and Job level-ups for 60 seconds
+- **Join Discord button** — show or hide the invite button on your Discord profile
+- **Play Gemstone invite** — paste your referral URL after logging in at `https://gemstonero.com/?module=referral`
+- **Flavor text** — rotate hover lines on the SG logo, with a minute interval
+
+Settings save to `%LocalAppData%\GemstoneRoPresence\settings.json` and reload while the helper is running.
+
+---
+
+## Runtime files
+
+These files stay on your PC in `%LocalAppData%\GemstoneRoPresence\`:
+
+- `settings.json` — preferences
+- `last.json` — last valid character snapshot
+- `presence.log` — timestamped OCR and Discord IPC log
+- `start-watch.vbs` — hidden startup launcher for `--watch`
+- `last-crop.png` — saved only when the helper is started with `--debug`
+
+---
+
+## Uninstall
+
+1. Right-click the tray icon and choose **Exit**.
+2. Remove the startup entry:
+
+```powershell
+Remove-ItemProperty -Path "HKCU:\Software\Microsoft\Windows\CurrentVersion\Run" -Name "GemstoneRoPresence" -ErrorAction SilentlyContinue
+```
+
+3. Delete `%LocalAppData%\GemstoneRoPresence\`.
+4. Delete the folder where you extracted `GemstoneRoPresence.exe`.
+
+---
+
+## Troubleshooting
+
+Open **Show console** or `%LocalAppData%\GemstoneRoPresence\presence.log`.
+
+| Log or symptom                                  | What to check                                                                                        |
+| ----------------------------------------------- | ---------------------------------------------------------------------------------------------------- |
+| `Windows OCR is unavailable`                    | Install an OCR language pack, then restart the helper.                                               |
+| `panel_not_found` or `incomplete`               | Use Legacy UI, expand Basic Info, and keep the panel in the top-left.                                |
+| `read fail minimized`                           | Restore the game window. The helper keeps the last valid snapshot.                                   |
+| `discord unavailable`                           | Start Discord desktop and wait for the helper to reconnect.                                          |
+| Presence flickers or is overwritten             | Close CustomRP. Both tools write the same Discord presence.                                          |
+| `Gemstone Discord Presence is already running.` | The helper is already in the tray.                                                                   |
+| Helper exits immediately                        | Start SyphonPC first, then run the exe. After the first launch, the watcher starts it with the game. |
 
 ---
 
@@ -59,9 +144,9 @@ flowchart LR
 
 ---
 
-## Quick Start
+## Build from source
 
-Requires **.NET 8 SDK** and **Windows 11** (`10.0.22000.0+`) with a Windows OCR language pack (e.g. `en-US`).
+Requires the **.NET 8 SDK** and **Windows 11** (`10.0.22000.0+`).
 
 ```bash
 # Run unit tests
@@ -77,11 +162,17 @@ dotnet run --project GemstoneRoPresence -- --debug
 dotnet run --project GemstoneRoPresence -- --watch
 ```
 
-Runtime files are stored locally in `%LocalAppData%\GemstoneRoPresence\`:
+Publish a self-contained player zip:
 
-- `settings.json` — live-reloaded preferences (`HideCharacterName`, `LevelUpMoment`, `FlavorText`, `FlavorIntervalMinutes`, `FlavorLines`, `JoinDiscordUrl`, `PlayGemstoneUrl`, `ShowJoinDiscordButton`)
-- `last.json` — last valid `CharacterSnapshot`
-- `presence.log` — timestamped OCR & Discord IPC log
+```powershell
+powershell -File scripts/publish.ps1
+```
+
+That script runs the tests in Release, publishes self-contained `win-x64` output, and writes `dist/GemstoneRoPresence-win-x64.zip`. Equivalent publish command:
+
+```bash
+dotnet publish GemstoneRoPresence/GemstoneRoPresence.csproj -c Release -r win-x64 --self-contained true -o dist/GemstoneRoPresence-win-x64
+```
 
 ---
 
@@ -97,3 +188,10 @@ Runtime files are stored locally in `%LocalAppData%\GemstoneRoPresence\`:
 - [`GemstoneRoPresence/JobIcons.cs`](GemstoneRoPresence/JobIcons.cs) — Job alias normalization and uploaded badge registry
 - [`GemstoneRoPresence/SettingsForm.cs`](GemstoneRoPresence/SettingsForm.cs) — Custom parchment-themed WinForms settings dialog
 - [`GemstoneRoPresence.Tests/`](GemstoneRoPresence.Tests) — xUnit tests covering parsing, presence composition, level-ups, settings, job icons, and UI layout
+- [`scripts/publish.ps1`](scripts/publish.ps1) — Test, publish, and zip a self-contained Windows build
+
+---
+
+## License
+
+[MIT](LICENSE)

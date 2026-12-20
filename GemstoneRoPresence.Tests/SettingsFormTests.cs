@@ -156,7 +156,7 @@ public class SettingsFormTests
                 FlavorText = true,
                 FlavorIntervalMinutes = 1,
                 ShowJoinDiscordButton = true,
-                PlayGemstoneUrl = "https://gemstonero.com/i/GREY7288",
+                PlayGemstoneUrl = "https://gemstonero.com/i/EXAMPLE",
             };
 
             using var form = new SettingsForm(settings, () => settings);
