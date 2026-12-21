@@ -436,6 +436,21 @@ public static class Program
         {
             // A failed startup entry must not stop the watcher.
         }
+
+        try
+        {
+            var leftoverPath = Path.Combine(
+                Environment.GetFolderPath(Environment.SpecialFolder.Startup),
+                "GemstoneRoPresence.vbs");
+            if (File.Exists(leftoverPath))
+            {
+                File.Delete(leftoverPath);
+            }
+        }
+        catch (Exception)
+        {
+            // A leftover Startup script must not stop the watcher.
+        }
     }
 
     static bool SyphonIsRunning()
