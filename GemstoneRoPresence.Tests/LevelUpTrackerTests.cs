@@ -103,6 +103,28 @@ public class LevelUpTrackerTests
     }
 
     [Fact]
+    public void PrivacyModeDoesNotPublishTheCelebrationLine()
+    {
+        var tracker = new LevelUpTracker();
+        tracker.Observe(Snap("Paul Greyrat", 275, 60), Now, enabled: true);
+        Assert.True(tracker.Observe(Snap("Paul Greyrat", 276, 60), Now.AddSeconds(5), enabled: true));
+
+        var settings = PresenceSettings.CreateDefault();
+        settings.PrivacyMode = true;
+        var activity = ActivityComposer.Compose(
+            "SyphonPC (Gemstone RO Private Server)",
+            Snap("Paul Greyrat", 276, 60),
+            settings,
+            Now,
+            tracker.Message);
+
+        Assert.Null(activity.Details);
+        Assert.Null(activity.State);
+        Assert.DoesNotContain("Just hit Base Lv 276!", DiscordPresence.BuildActivityJson(activity));
+        Assert.DoesNotContain("276/60", DiscordPresence.BuildActivityJson(activity));
+    }
+
+    [Fact]
     public void DisabledSettingSkipsTheMessage()
     {
         var tracker = new LevelUpTracker();

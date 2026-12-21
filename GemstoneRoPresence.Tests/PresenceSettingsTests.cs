@@ -15,7 +15,7 @@ public class PresenceSettingsTests
             var store = new SettingsStore(path);
             Assert.Null(store.LoadInitial());
 
-            Assert.False(store.Current.HideCharacterName);
+            Assert.False(store.Current.PrivacyMode);
             Assert.True(store.Current.LevelUpMoment);
             Assert.Equal(PresenceSettings.DefaultJoinUrl, store.Current.JoinDiscordUrl);
             Assert.Equal("", store.Current.PlayGemstoneUrl);
@@ -23,7 +23,8 @@ public class PresenceSettingsTests
 
             using var document = JsonDocument.Parse(File.ReadAllText(path));
             var root = document.RootElement;
-            Assert.False(root.GetProperty("hideCharacterName").GetBoolean());
+            Assert.False(root.GetProperty("privacyMode").GetBoolean());
+            Assert.False(root.TryGetProperty("hideCharacterName", out _));
             Assert.True(root.GetProperty("levelUpMoment").GetBoolean());
             Assert.False(root.TryGetProperty("showTimer", out _));
             Assert.True(root.GetProperty("flavorText").GetBoolean());
@@ -53,7 +54,7 @@ public class PresenceSettingsTests
             var problem = store.LoadInitial();
 
             Assert.False(string.IsNullOrWhiteSpace(problem));
-            Assert.False(store.Current.HideCharacterName);
+            Assert.False(store.Current.PrivacyMode);
             Assert.Equal("{", File.ReadAllText(path));
         }
         finally
@@ -73,7 +74,7 @@ public class PresenceSettingsTests
             var store = new SettingsStore(path);
             Assert.Null(store.LoadInitial());
 
-            Assert.True(store.Current.HideCharacterName);
+            Assert.True(store.Current.PrivacyMode);
             Assert.True(store.Current.LevelUpMoment);
             Assert.True(store.Current.FlavorText);
             Assert.Equal(10, store.Current.FlavorIntervalMinutes);
@@ -99,6 +100,15 @@ public class PresenceSettingsTests
     }
 
     [Fact]
+    public void PrivacyModeWinsOverLegacyHideCharacterName()
+    {
+        const string json = """{"privacyMode":false,"hideCharacterName":true}""";
+
+        Assert.True(PresenceSettings.TryParse(json, out var settings, out _));
+        Assert.False(settings.PrivacyMode);
+    }
+
+    [Fact]
     public void BlankPlayGemstoneUrlStaysEmpty()
     {
         const string json = """{"playGemstoneUrl":"   "}""";
@@ -117,15 +127,15 @@ public class PresenceSettingsTests
             var store = new SettingsStore(path);
             Assert.Null(store.LoadInitial());
             var edited = PresenceSettings.CreateDefault();
-            edited.HideCharacterName = true;
+            edited.PrivacyMode = true;
             edited.JoinDiscordUrl = "https://discord.gg/custom";
             store.Save(edited);
             Assert.Null(store.Reload());
-            Assert.True(store.Current.HideCharacterName);
+            Assert.True(store.Current.PrivacyMode);
 
             File.WriteAllText(path, "{");
             Assert.False(string.IsNullOrWhiteSpace(store.Reload()));
-            Assert.True(store.Current.HideCharacterName);
+            Assert.True(store.Current.PrivacyMode);
             Assert.Equal("https://discord.gg/custom", store.Current.JoinDiscordUrl);
             Assert.Equal("{", File.ReadAllText(path));
         }

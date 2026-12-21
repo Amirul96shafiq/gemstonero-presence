@@ -21,7 +21,7 @@ public sealed class PresenceSettings
         "Refining gear and praying.",
     ];
 
-    public bool HideCharacterName { get; set; }
+    public bool PrivacyMode { get; set; }
 
     public bool LevelUpMoment { get; set; } = true;
 
@@ -59,6 +59,7 @@ public sealed class PresenceSettings
                 return false;
             }
 
+            ApplyLegacyPrivacyMode(json, loaded);
             loaded.Normalize();
             settings = loaded;
             problem = null;
@@ -70,6 +71,56 @@ public sealed class PresenceSettings
             problem = ex.Message;
             return false;
         }
+    }
+
+    static void ApplyLegacyPrivacyMode(string json, PresenceSettings settings)
+    {
+        using var document = JsonDocument.Parse(json);
+        var root = document.RootElement;
+        if (root.ValueKind != JsonValueKind.Object || HasProperty(root, "privacyMode"))
+        {
+            return;
+        }
+
+        if (TryGetBoolean(root, "hideCharacterName", out var hideCharacterName))
+        {
+            settings.PrivacyMode = hideCharacterName;
+        }
+    }
+
+    static bool HasProperty(JsonElement root, string name)
+    {
+        foreach (var property in root.EnumerateObject())
+        {
+            if (string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    static bool TryGetBoolean(JsonElement root, string name, out bool value)
+    {
+        foreach (var property in root.EnumerateObject())
+        {
+            if (!string.Equals(property.Name, name, StringComparison.OrdinalIgnoreCase))
+            {
+                continue;
+            }
+
+            if (property.Value.ValueKind is JsonValueKind.True or JsonValueKind.False)
+            {
+                value = property.Value.GetBoolean();
+                return true;
+            }
+
+            break;
+        }
+
+        value = false;
+        return false;
     }
 }
 

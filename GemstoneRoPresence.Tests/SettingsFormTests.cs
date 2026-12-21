@@ -13,7 +13,7 @@ public class SettingsFormTests
         {
             var initial = new PresenceSettings
             {
-                HideCharacterName = true,
+                PrivacyMode = true,
                 LevelUpMoment = false,
                 FlavorText = false,
                 FlavorIntervalMinutes = 15,
@@ -24,14 +24,68 @@ public class SettingsFormTests
 
             using var form = new SettingsForm(initial, () => initial);
 
-            Assert.True(form.HideCharacterName);
+            Assert.True(form.PrivacyMode);
             Assert.False(form.LevelUpMoment);
+            Assert.False(FindControl(form, "Level-up moment").Enabled);
             Assert.False(form.FlavorText);
             Assert.Equal(15, form.FlavorIntervalMinutes);
             Assert.False(FindIntervalControl(form).Enabled);
             Assert.False(form.ShowJoinDiscordButton);
             Assert.Equal("https://gemstonero.com/i/EXAMPLE", form.PlayGemstoneUrl);
             Assert.Null(form.Saved);
+        });
+    }
+
+    [Fact]
+    public void PrivacyModeDisablesLevelUpAndPreservesTheSavedPreference()
+    {
+        RunOnSta(() =>
+        {
+            var initial = PresenceSettings.CreateDefault();
+            initial.PrivacyMode = false;
+            initial.LevelUpMoment = true;
+            using var form = new SettingsForm(initial, () => initial);
+            var levelUp = FindControl(form, "Level-up moment");
+
+            Assert.True(form.LevelUpMoment);
+            Assert.True(levelUp.Enabled);
+
+            form.PrivacyMode = true;
+            Assert.True(form.PrivacyMode);
+            Assert.True(form.LevelUpMoment);
+            Assert.False(levelUp.Enabled);
+
+            form.SaveChanges();
+
+            Assert.NotNull(form.Saved);
+            Assert.True(form.Saved!.PrivacyMode);
+            Assert.True(form.Saved.LevelUpMoment);
+        });
+    }
+
+    [Fact]
+    public void TurningPrivacyModeOffRestoresTheLevelUpChoice()
+    {
+        RunOnSta(() =>
+        {
+            var initial = PresenceSettings.CreateDefault();
+            initial.PrivacyMode = true;
+            initial.LevelUpMoment = true;
+            using var form = new SettingsForm(initial, () => initial);
+            var levelUp = FindControl(form, "Level-up moment");
+
+            Assert.True(form.PrivacyMode);
+            Assert.False(levelUp.Enabled);
+            Assert.True(form.LevelUpMoment);
+
+            form.PrivacyMode = false;
+            Assert.True(levelUp.Enabled);
+            Assert.True(form.LevelUpMoment);
+
+            form.SaveChanges();
+
+            Assert.False(form.Saved!.PrivacyMode);
+            Assert.True(form.Saved.LevelUpMoment);
         });
     }
 
@@ -70,7 +124,7 @@ public class SettingsFormTests
         {
             var initial = new PresenceSettings
             {
-                HideCharacterName = false,
+                PrivacyMode = false,
                 LevelUpMoment = true,
                 ShowJoinDiscordButton = true,
                 JoinDiscordUrl = "https://discord.gg/initial",
@@ -78,7 +132,7 @@ public class SettingsFormTests
             };
             var latest = new PresenceSettings
             {
-                HideCharacterName = false,
+                PrivacyMode = false,
                 LevelUpMoment = true,
                 FlavorIntervalMinutes = 27,
                 FlavorLines = ["Custom line."],
@@ -88,7 +142,7 @@ public class SettingsFormTests
             };
 
             using var form = new SettingsForm(initial, () => latest);
-            form.HideCharacterName = true;
+            form.PrivacyMode = false;
             form.LevelUpMoment = false;
             Assert.True(form.FlavorText);
             form.FlavorText = false;
@@ -98,7 +152,7 @@ public class SettingsFormTests
 
             Assert.Equal(DialogResult.OK, form.DialogResult);
             Assert.NotNull(form.Saved);
-            Assert.True(form.Saved!.HideCharacterName);
+            Assert.False(form.Saved!.PrivacyMode);
             Assert.False(form.Saved.LevelUpMoment);
             Assert.False(form.Saved.FlavorText);
             Assert.Equal(27, form.Saved.FlavorIntervalMinutes);
@@ -151,7 +205,7 @@ public class SettingsFormTests
         {
             var settings = new PresenceSettings
             {
-                HideCharacterName = false,
+                PrivacyMode = false,
                 LevelUpMoment = true,
                 FlavorText = true,
                 FlavorIntervalMinutes = 1,
@@ -164,7 +218,7 @@ public class SettingsFormTests
 
             string[] sectionNames =
             [
-                "Hide character name",
+                "Privacy mode",
                 "Level-up moment",
                 "Join Discord button",
                 "Play Gemstone invite URL",

@@ -8,25 +8,46 @@ public class ActivityComposerTests
     static readonly DateTimeOffset Session = DateTimeOffset.Parse("2026-12-17T03:04:05Z");
 
     [Fact]
-    public void PrivacyHidesTheCharacterName()
+    public void PrivacyHidesCharacterJobLevelAndBadge()
     {
         const string flavorLine = "Looking for a party.";
+        JobIcons.MarkUploaded(["dragonknight"]);
         var settings = PresenceSettings.CreateDefault();
-        settings.HideCharacterName = true;
+        settings.PrivacyMode = true;
         var hidden = ActivityComposer.Compose(
             "SyphonPC (Gemstone RO Private Server)",
             Sample(),
             settings,
             Session,
-            levelUpMessage: null,
+            levelUpMessage: "Just hit Base Lv 276!",
             flavorLine);
 
-        Assert.Equal("Gemstone RO", hidden.Details);
-        Assert.Equal(Sample().State, hidden.State);
+        Assert.Null(hidden.Details);
+        Assert.Null(hidden.State);
+        Assert.Null(hidden.SmallImage);
+        Assert.Null(hidden.SmallText);
         Assert.Equal(flavorLine, hidden.LargeText);
-        Assert.DoesNotContain(Sample().Name, DiscordPresence.BuildActivityJson(hidden));
+        Assert.Equal(ActivityComposer.LargeImageKey, hidden.LargeImage);
+        Assert.Equal(Session.ToUnixTimeSeconds(), hidden.StartedAtUnix);
 
-        settings.HideCharacterName = false;
+        var payload = DiscordPresence.BuildActivityJson(hidden);
+        Assert.DoesNotContain(Sample().Name, payload);
+        Assert.DoesNotContain("\"details\"", payload);
+        Assert.DoesNotContain(Sample().Job, payload);
+        Assert.DoesNotContain("275/60", payload);
+        Assert.DoesNotContain("Just hit Base Lv 276!", payload);
+        Assert.DoesNotContain("dragonknight", payload);
+
+        using var document = JsonDocument.Parse(payload);
+        Assert.False(document.RootElement.TryGetProperty("details", out _));
+        Assert.False(document.RootElement.TryGetProperty("state", out _));
+        var assets = document.RootElement.GetProperty("assets");
+        Assert.Equal("syphongo", assets.GetProperty("large_image").GetString());
+        Assert.Equal(flavorLine, assets.GetProperty("large_text").GetString());
+        Assert.False(assets.TryGetProperty("small_image", out _));
+        Assert.False(assets.TryGetProperty("small_text", out _));
+
+        settings.PrivacyMode = false;
         var shown = ActivityComposer.Compose(
             "SyphonPC (Gemstone RO Private Server)",
             Sample(),
@@ -35,6 +56,8 @@ public class ActivityComposerTests
             levelUpMessage: null,
             flavorLine);
         Assert.Equal("IGN: Paul Greyrat", shown.Details);
+        Assert.Equal(Sample().State, shown.State);
+        Assert.Equal("dragonknight", shown.SmallImage);
         Assert.Equal(hidden.LargeText, shown.LargeText);
     }
 
@@ -246,11 +269,11 @@ public class ActivityComposerTests
     }
 
     [Fact]
-    public void HideNameDoesNotPutTheIgnInTheJobHoverText()
+    public void PrivacyDoesNotPutTheIgnOrJobInThePayload()
     {
         JobIcons.MarkUploaded(["dragonknight"]);
         var settings = PresenceSettings.CreateDefault();
-        settings.HideCharacterName = true;
+        settings.PrivacyMode = true;
         var activity = ActivityComposer.Compose(
             GameVersion.Title,
             Sample(),
@@ -259,10 +282,14 @@ public class ActivityComposerTests
             null,
             "Looking for a party.");
 
-        Assert.Equal("Gemstone RO", activity.Details);
-        Assert.Equal("dragonknight", activity.SmallImage);
-        Assert.Equal("Dragon Knight", activity.SmallText);
-        Assert.DoesNotContain(Sample().Name, DiscordPresence.BuildActivityJson(activity));
+        Assert.Null(activity.Details);
+        Assert.Null(activity.State);
+        Assert.Null(activity.SmallImage);
+        Assert.Null(activity.SmallText);
+        var payload = DiscordPresence.BuildActivityJson(activity);
+        Assert.DoesNotContain(Sample().Name, payload);
+        Assert.DoesNotContain("Dragon Knight", payload);
+        Assert.DoesNotContain("dragonknight", payload);
     }
 
     [Fact]

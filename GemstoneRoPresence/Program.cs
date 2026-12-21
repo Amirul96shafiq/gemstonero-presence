@@ -214,10 +214,11 @@ public static class Program
 
             var now = DateTimeOffset.UtcNow;
             var view = settings.View();
+            var celebrationsEnabled = view.Settings.LevelUpMoment && !view.Settings.PrivacyMode;
             if (read is { IsDisplayable: true })
             {
                 tray.SetCharacter(read.Name);
-                if (levelUp.Observe(read, now, view.Settings.LevelUpMoment))
+                if (levelUp.Observe(read, now, celebrationsEnabled))
                 {
                     snapshotChanged = true;
                 }
@@ -235,7 +236,7 @@ public static class Program
                 log.Write($"settings unreadable | kept | {view.Problem}");
             }
 
-            var levelUpMessage = view.Settings.LevelUpMoment ? levelUp.Message : null;
+            var levelUpMessage = celebrationsEnabled ? levelUp.Message : null;
             var flavorChanged = store.Current is not null && flavor.Advance(now, view.Settings);
             var shouldSend = pendingSend || snapshotChanged || levelExpired || settingsChanged || flavorChanged;
             if (shouldSend && store.Current is not null)

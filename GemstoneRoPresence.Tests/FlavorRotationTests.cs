@@ -17,7 +17,7 @@ public class FlavorRotationTests
         Assert.Contains(first, settings.FlavorLines);
 
         var reloaded = PresenceSettings.CreateDefault();
-        reloaded.HideCharacterName = true;
+        reloaded.PrivacyMode = true;
         Assert.False(rotation.Advance(Start.AddMinutes(9), reloaded));
         Assert.Equal(first, rotation.Current);
         Assert.True(rotation.Advance(Start.AddMinutes(10), reloaded));

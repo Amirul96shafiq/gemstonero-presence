@@ -4,8 +4,8 @@ public sealed record ActivityButton(string Label, string Url);
 
 public sealed record ActivityPresentation(
     string Name,
-    string Details,
-    string State,
+    string? Details,
+    string? State,
     long? StartedAtUnix,
     string? LargeImage,
     string? LargeText,
@@ -18,7 +18,6 @@ public static class ActivityComposer
     public const string LargeImageKey = "syphongo";
     public const string PlayLabel = "Play Gemstone";
     public const string JoinLabel = "Join Discord";
-    public const string HiddenDetails = "Gemstone RO";
     public const int MaxButtonUrlLength = 512;
 
     public static ActivityPresentation Compose(
@@ -29,31 +28,33 @@ public static class ActivityComposer
         string? levelUpMessage,
         string? flavorLine = null)
     {
-        var details = !string.IsNullOrWhiteSpace(levelUpMessage)
-            ? levelUpMessage.Trim()
-            : settings.HideCharacterName
-                ? HiddenDetails
-                : snapshot.Details;
         var largeText = settings.FlavorText && !string.IsNullOrWhiteSpace(flavorLine)
             ? flavorLine.Trim()
             : null;
+        var buttons = BuildButtons(settings);
+        if (settings.PrivacyMode)
+        {
+            return new ActivityPresentation(
+                activityName,
+                Details: null,
+                State: null,
+                sessionStarted.ToUnixTimeSeconds(),
+                LargeImageKey,
+                largeText,
+                SmallImage: null,
+                SmallText: null,
+                buttons);
+        }
+
+        var details = !string.IsNullOrWhiteSpace(levelUpMessage)
+            ? levelUpMessage.Trim()
+            : snapshot.Details;
         string? smallImage = null;
         string? smallText = null;
         if (JobIcons.TryGetUploadedBadge(snapshot.Job, out var jobKey, out var jobName))
         {
             smallImage = jobKey;
             smallText = jobName;
-        }
-
-        var buttons = new List<ActivityButton>();
-        if (IsButtonUrl(settings.PlayGemstoneUrl))
-        {
-            buttons.Add(new(PlayLabel, settings.PlayGemstoneUrl.Trim()));
-        }
-
-        if (settings.ShowJoinDiscordButton && IsHttpUrl(settings.JoinDiscordUrl))
-        {
-            buttons.Add(new(JoinLabel, settings.JoinDiscordUrl.Trim()));
         }
 
         return new ActivityPresentation(
@@ -81,4 +82,20 @@ public static class ActivityComposer
 
     public static bool IsButtonUrl(string? url) =>
         IsHttpUrl(url) && url!.Trim().Length <= MaxButtonUrlLength;
+
+    static List<ActivityButton> BuildButtons(PresenceSettings settings)
+    {
+        var buttons = new List<ActivityButton>();
+        if (IsButtonUrl(settings.PlayGemstoneUrl))
+        {
+            buttons.Add(new(PlayLabel, settings.PlayGemstoneUrl.Trim()));
+        }
+
+        if (settings.ShowJoinDiscordButton && IsHttpUrl(settings.JoinDiscordUrl))
+        {
+            buttons.Add(new(JoinLabel, settings.JoinDiscordUrl.Trim()));
+        }
+
+        return buttons;
+    }
 }

@@ -133,9 +133,16 @@ public sealed class DiscordPresence : IDisposable
         {
             ["type"] = 0,
             ["name"] = TrimField(activity.Name),
-            ["details"] = TrimField(activity.Details),
-            ["state"] = TrimField(activity.State),
         };
+        if (!string.IsNullOrWhiteSpace(activity.Details))
+        {
+            node["details"] = TrimField(activity.Details);
+        }
+
+        if (!string.IsNullOrWhiteSpace(activity.State))
+        {
+            node["state"] = TrimField(activity.State);
+        }
         if (activity.StartedAtUnix is long started)
         {
             node["timestamps"] = new JsonObject
@@ -185,7 +192,11 @@ public sealed class DiscordPresence : IDisposable
         return node;
     }
 
-    static string TrimField(string value) => value.Length <= 128 ? value : value[..128];
+    static string TrimField(string? value)
+    {
+        var text = value ?? "";
+        return text.Length <= 128 ? text : text[..128];
+    }
 
     static bool IsError(PipeFrame frame)
     {

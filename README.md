@@ -55,8 +55,8 @@ Double-click the tray icon to open the console. Hover the icon to see the curren
 
 ### Settings
 
-- **Hide character name** — show `Gemstone RO` instead of your IGN
-- **Level-up moment** — celebrate Base and Job level-ups for 60 seconds
+- **Privacy mode** — hide character name, job, level, job badge, and level-up lines on Discord
+- **Level-up moment** — celebrate Base and Job level-ups for 60 seconds while Privacy mode is off
 - **Join Discord button** — show or hide the invite button on your Discord profile
 - **Play Gemstone invite** — paste your referral URL after logging in at `https://gemstonero.com/?module=referral`
 - **Flavor text** — rotate hover lines on the SG logo, with a minute interval
@@ -111,8 +111,8 @@ Open **Show console** or `%LocalAppData%\GemstoneRoPresence\presence.log`.
 
 |                                                                                                                                                                                                                                                                                                                      |                                                                                                                                                                                                               |
 | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| **Live Discord Rich Presence** ![Live Discord Rich Presence card showing SyphonPC version, IGN, Job, Level, timer, SG logo, and job badge](docs/images/discord-presence.png) Shows game version, IGN (or privacy mode), Job & Base/Job Lv., elapsed timer, job small-badge, rotating hover text, and action buttons. | **Captured Region (Top-Left Only)** ![Top-left 320x175 Basic Info panel crop from SyphonPC](docs/images/ocr-capture.png) Only the scaled `320×175` Basic Info box is captured and read every 5s.              |
-| **Parchment Settings UI** ![Syphon-themed Settings window with toggles, masked Play Gemstone invite URL, and flavor text rotation interval](docs/images/parchment-settings-ui.png)                                                                                                                                   | **87 Job Small-Badges** ![Sample grid of Gemstone RO job badges displayed in Discord Rich Presence](docs/images/job-badges.png) Maps 89 job classes (Novice through 4th & Expanded jobs) from `Assets/jobs/`. |
+| **Live Discord Rich Presence** ![Live Discord Rich Presence card showing SyphonPC version, IGN, Job, Level, timer, SG logo, and job badge](docs/images/discord-presence.png) Shows game version, IGN, Job & Base/Job Lv., elapsed timer, job small-badge, rotating hover text, and action buttons. Privacy mode keeps the title, logo, timer, and buttons. | **Captured Region (Top-Left Only)** ![Top-left 320x175 Basic Info panel crop from SyphonPC](docs/images/ocr-capture.png) Only the scaled `320×175` Basic Info box is captured and read every 5s.              |
+| **Parchment Settings UI** ![Syphon-themed Settings window with Privacy mode, Level-up moment, Play Gemstone invite URL, and flavor text rotation interval](docs/images/parchment-settings-ui.png)                                                                                                                                   | **87 Job Small-Badges** ![Sample grid of Gemstone RO job badges displayed in Discord Rich Presence](docs/images/job-badges.png) Maps 89 job classes (Novice through 4th & Expanded jobs) from `Assets/jobs/`. |
 
 ---
 
@@ -139,7 +139,7 @@ flowchart LR
 - **87 Job Badges**: Resolves class aliases (e.g. `ARCHBISHOP`, `WIND HAWK`, `DRAGON KNIGHT`) to uploaded Discord small-image badges and tooltips ([`JobIcons.cs`](GemstoneRoPresence/JobIcons.cs)).
 - **60s Level-Up Moments**: Briefly celebrates Base or Job level-ups (`Just hit Base Lv 276!` / `Job Lv 60!`) in the Discord status line ([`LevelUpTracker.cs`](GemstoneRoPresence/LevelUpTracker.cs)).
 - **Rotating Flavor Hover Text**: Cycles customizable Ragnarok flavor lines on the SG large-image tooltip at a configurable interval ([`FlavorRotation.cs`](GemstoneRoPresence/FlavorRotation.cs)).
-- **Privacy & Buttons**: Toggle `Hide character name` (displays `Gemstone RO` instead of IGN) and `Join Discord` button alongside `Play Gemstone`. Paste your invite URL in Settings after logging in at `https://gemstonero.com/?module=referral` ([`ActivityComposer.cs`](GemstoneRoPresence/ActivityComposer.cs), [`SettingsForm.cs`](GemstoneRoPresence/SettingsForm.cs)).
+- **Privacy & Buttons**: Toggle `Privacy mode` to hide character name, job, level, job badge, and level-up lines, and toggle the `Join Discord` button alongside `Play Gemstone`. Paste your invite URL in Settings after logging in at `https://gemstonero.com/?module=referral` ([`ActivityComposer.cs`](GemstoneRoPresence/ActivityComposer.cs), [`SettingsForm.cs`](GemstoneRoPresence/SettingsForm.cs)).
 - **Auto-Watcher & Tray Host**: `--watch` mode silently launches the tray helper when `SyphonPC` starts and exits when the game closes; right-click tray menu opens **Settings** or **Show console** ([`Program.cs`](GemstoneRoPresence/Program.cs), [`TrayHost.cs`](GemstoneRoPresence/TrayHost.cs)).
 
 ---

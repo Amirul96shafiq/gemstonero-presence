@@ -17,7 +17,7 @@ public sealed class SettingsForm : Form
     const int HtCaption = 0x0002;
 
     readonly Func<PresenceSettings> _latest;
-    readonly ParchmentOptionRow _hideNameRow;
+    readonly ParchmentOptionRow _privacyRow;
     readonly ParchmentOptionRow _levelUpRow;
     readonly ParchmentOptionRow _joinRow;
     readonly ParchmentUrlRow _playUrlRow;
@@ -27,6 +27,7 @@ public sealed class SettingsForm : Form
     readonly SyphonPillButton _cancelButton;
     readonly SyphonPillButton _saveButton;
     readonly SyphonCloseButton _closeButton;
+    bool _levelUpPreference;
 
     Font _titleFont;
     Font _eyebrowFont;
@@ -60,20 +61,30 @@ public sealed class SettingsForm : Form
         _mascotDpi = Math.Max(96, DeviceDpi);
         _mascot = SyphonIcon.CreateBitmap(SyphonTheme.ScaleInt(30, _mascotDpi));
 
-        _hideNameRow = new ParchmentOptionRow(
-            "Hide character name",
-            "Show \"Gemstone RO\" instead of your character's name in Discord.",
-            current.HideCharacterName)
+        _privacyRow = new ParchmentOptionRow(
+            "Privacy mode",
+            "Hide character name, job, level, and job badge on Discord.",
+            current.PrivacyMode)
         {
             TabIndex = 0,
         };
+        _levelUpPreference = current.LevelUpMoment;
         _levelUpRow = new ParchmentOptionRow(
             "Level-up moment",
             "Celebrate Base and Job level-ups in your status for 60 seconds.",
-            current.LevelUpMoment)
+            current.PrivacyMode ? false : current.LevelUpMoment)
         {
             TabIndex = 1,
         };
+        _privacyRow.CheckedChanged += (_, _) => OnPrivacyModeChanged();
+        _levelUpRow.CheckedChanged += (_, _) =>
+        {
+            if (_levelUpRow.Enabled)
+            {
+                _levelUpPreference = _levelUpRow.Checked;
+            }
+        };
+        ApplyPrivacyMode();
         _joinRow = new ParchmentOptionRow(
             "Join Discord button",
             "Display the \"Join Discord\" invite button on your Discord profile.",
@@ -132,7 +143,7 @@ public sealed class SettingsForm : Form
         };
 
         Controls.Add(_closeButton);
-        Controls.Add(_hideNameRow);
+        Controls.Add(_privacyRow);
         Controls.Add(_levelUpRow);
         Controls.Add(_joinRow);
         Controls.Add(_playUrlRow);
@@ -148,16 +159,23 @@ public sealed class SettingsForm : Form
 
     public PresenceSettings? Saved { get; private set; }
 
-    public bool HideCharacterName
+    public bool PrivacyMode
     {
-        get => _hideNameRow.Checked;
-        set => _hideNameRow.Checked = value;
+        get => _privacyRow.Checked;
+        set => _privacyRow.Checked = value;
     }
 
     public bool LevelUpMoment
     {
-        get => _levelUpRow.Checked;
-        set => _levelUpRow.Checked = value;
+        get => _privacyRow.Checked ? _levelUpPreference : _levelUpRow.Checked;
+        set
+        {
+            _levelUpPreference = value;
+            if (!_privacyRow.Checked)
+            {
+                _levelUpRow.Checked = value;
+            }
+        }
     }
 
     public bool ShowJoinDiscordButton
@@ -278,8 +296,8 @@ public sealed class SettingsForm : Form
         var interval = FlavorIntervalMinutes;
         Saved = new PresenceSettings
         {
-            HideCharacterName = _hideNameRow.Checked,
-            LevelUpMoment = _levelUpRow.Checked,
+            PrivacyMode = _privacyRow.Checked,
+            LevelUpMoment = _privacyRow.Checked ? _levelUpPreference : _levelUpRow.Checked,
             FlavorText = _flavorRow.Checked,
             FlavorIntervalMinutes = interval == _initialIntervalMinutes ? source.FlavorIntervalMinutes : interval,
             FlavorLines = new(source.FlavorLines),
@@ -371,7 +389,7 @@ public sealed class SettingsForm : Form
 
         var cursorY = (int)_dividerY + SyphonTheme.ScaleInt(14, dpi);
         var rowGap = SyphonTheme.ScaleInt(10, dpi);
-        ParchmentOptionRow[] leadingRows = [_hideNameRow, _levelUpRow, _joinRow];
+        ParchmentOptionRow[] leadingRows = [_privacyRow, _levelUpRow, _joinRow];
         foreach (var row in leadingRows)
         {
             row.UpdateDpiMetrics(dpi);
@@ -406,6 +424,29 @@ public sealed class SettingsForm : Form
         {
             UpdateLegacyWindowRegion();
         }
+    }
+
+    void OnPrivacyModeChanged()
+    {
+        if (_privacyRow.Checked)
+        {
+            _levelUpPreference = _levelUpRow.Checked;
+        }
+
+        ApplyPrivacyMode();
+    }
+
+    void ApplyPrivacyMode()
+    {
+        if (_privacyRow.Checked)
+        {
+            _levelUpRow.Enabled = false;
+            _levelUpRow.Checked = false;
+            return;
+        }
+
+        _levelUpRow.Enabled = true;
+        _levelUpRow.Checked = _levelUpPreference;
     }
 
     void UpdateLegacyWindowRegion()
@@ -518,9 +559,28 @@ sealed class ParchmentOptionRow : Control
         return padY * 2 + Math.Max(textHeight, toggleHeight);
     }
 
+    protected override void OnEnabledChanged(EventArgs e)
+    {
+        base.OnEnabledChanged(e);
+        TabStop = Enabled;
+        Cursor = Enabled ? Cursors.Hand : Cursors.Default;
+        if (!Enabled)
+        {
+            _hovered = false;
+            _pressed = false;
+        }
+
+        Invalidate();
+    }
+
     protected override void OnMouseEnter(EventArgs e)
     {
         base.OnMouseEnter(e);
+        if (!Enabled)
+        {
+            return;
+        }
+
         _hovered = true;
         Invalidate();
     }
@@ -536,40 +596,46 @@ sealed class ParchmentOptionRow : Control
     protected override void OnMouseDown(MouseEventArgs e)
     {
         base.OnMouseDown(e);
-        if (e.Button == MouseButtons.Left)
+        if (!Enabled || e.Button != MouseButtons.Left)
         {
-            Focus();
-            _pressed = true;
-            Invalidate();
+            return;
         }
+
+        Focus();
+        _pressed = true;
+        Invalidate();
     }
 
     protected override void OnMouseUp(MouseEventArgs e)
     {
         base.OnMouseUp(e);
-        if (e.Button == MouseButtons.Left && _pressed)
+        if (!Enabled || e.Button != MouseButtons.Left || !_pressed)
         {
-            _pressed = false;
-            if (ClientRectangle.Contains(e.Location))
-            {
-                Toggle();
-            }
-            else
-            {
-                Invalidate();
-            }
+            return;
+        }
+
+        _pressed = false;
+        if (ClientRectangle.Contains(e.Location))
+        {
+            Toggle();
+        }
+        else
+        {
+            Invalidate();
         }
     }
 
     protected override void OnKeyDown(KeyEventArgs e)
     {
         base.OnKeyDown(e);
-        if (e.KeyCode == Keys.Space)
+        if (!Enabled || e.KeyCode != Keys.Space)
         {
-            e.Handled = true;
-            e.SuppressKeyPress = true;
-            Toggle();
+            return;
         }
+
+        e.Handled = true;
+        e.SuppressKeyPress = true;
+        Toggle();
     }
 
     protected override void OnGotFocus(EventArgs e)
@@ -596,9 +662,9 @@ sealed class ParchmentOptionRow : Control
 
         var cardRect = SyphonTheme.GetCardBounds(Width, Height, dpi);
         var radius = SyphonTheme.Scale(SyphonTheme.CardRadius, dpi);
-        SyphonTheme.DrawParchmentCard(graphics, cardRect, dpi, _hovered, _pressed);
+        SyphonTheme.DrawParchmentCard(graphics, cardRect, dpi, _hovered && Enabled, _pressed, Enabled);
 
-        if (Focused && ShowFocusCues)
+        if (Focused && ShowFocusCues && Enabled)
         {
             SyphonTheme.DrawFocusRing(graphics, cardRect, radius, dpi);
         }
@@ -621,7 +687,7 @@ sealed class ParchmentOptionRow : Control
         var titleRect = new Rectangle(padX, padY, textWidth, Height - padY * 2);
         var titleFlags = TextFormatFlags.WordBreak | TextFormatFlags.NoPadding;
         var titleSize = TextRenderer.MeasureText(graphics, _title, _titleFont, titleRect.Size, titleFlags);
-        var titleColor = _hovered ? SyphonTheme.Royal : SyphonTheme.Ink;
+        var titleColor = !Enabled ? SyphonTheme.InkMuted : _hovered ? SyphonTheme.Royal : SyphonTheme.Ink;
         TextRenderer.DrawText(graphics, _title, _titleFont, titleRect, titleColor, titleFlags);
 
         var descriptionRect = new Rectangle(
@@ -651,6 +717,11 @@ sealed class ParchmentOptionRow : Control
 
     void Toggle()
     {
+        if (!Enabled)
+        {
+            return;
+        }
+
         Checked = !Checked;
     }
 
@@ -659,7 +730,15 @@ sealed class ParchmentOptionRow : Control
         var trackRadius = trackRect.Height / 2f;
         using (var trackPath = SyphonTheme.CreateRoundedRectPath(trackRect, trackRadius))
         {
-            if (_checked)
+            if (!Enabled)
+            {
+                using var disabledBrush = new SolidBrush(SyphonTheme.ToggleOffBottom);
+                graphics.FillPath(disabledBrush, trackPath);
+
+                using var disabledPen = new Pen(SyphonTheme.WellFrameDisabled, Math.Max(1.2f, SyphonTheme.Scale(1.3f, dpi)));
+                graphics.DrawPath(disabledPen, trackPath);
+            }
+            else if (_checked)
             {
                 using var onBrush = new LinearGradientBrush(trackRect, SyphonTheme.GreenHi, SyphonTheme.GreenLo, LinearGradientMode.Vertical);
                 onBrush.InterpolationColors = new ColorBlend
